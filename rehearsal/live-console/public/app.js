@@ -36,7 +36,7 @@ const FILTERS = [
   { key: 'rejected', label: '已驳回' },
 ]
 
-const STATIONS = {
+const DEFAULT_STATIONS = {
   origin: {
     id: 'origin',
     name: '提交港',
@@ -88,6 +88,13 @@ const STATIONS = {
     location: '县审计',
     caps: ['留痕', '预警'],
   },
+}
+
+let STATIONS = DEFAULT_STATIONS
+
+function applyStations(stations) {
+  if (!Array.isArray(stations) || !stations.length) return
+  STATIONS = Object.fromEntries(stations.map((station) => [station.id, station]))
 }
 
 const MAIN_STATIONS = [
@@ -521,7 +528,13 @@ function stationVisualState(stationId, journey, position, flags) {
 }
 
 function stationNode(station, stateClass, badges) {
-  return `<div class="map-station ${stateClass}">
+  const next = (station.next || [])
+    .map((id) => (STATIONS[id] && STATIONS[id].name) || id)
+    .join(' → ')
+  const title = `受理：${(station.accepts || []).join(' / ') || '—'}；需要：${
+    (station.requires || []).join(' / ') || '—'
+  }；下一步：${next || '—'}`
+  return `<div class="map-station ${stateClass}" title="${esc(title)}">
     <div class="station-top">
       <span class="station-name">${esc(station.name)}</span>
       ${badges
@@ -1448,11 +1461,14 @@ function renderAdmin() {
   `
   const queue = state.queue
   const storage = state.storage
+  const manifest = state.stationManifestVersion
+    ? ` · 窗口契约 <b>${esc(state.stationManifestVersion)}</b>`
+    : ''
   $('admin-infra').innerHTML =
     queue && storage
       ? `存储 <b>${esc(storage.mode)}</b> · 队列 <b>${esc(queue.done ?? 0)}</b> done / ` +
-        `<b>${esc(queue.pending ?? 0)}</b> pending / <b>${esc(queue.failed ?? 0)}</b> failed`
-      : '本地模式 · JSON 持久化 + 进程内事件推送'
+        `<b>${esc(queue.pending ?? 0)}</b> pending / <b>${esc(queue.failed ?? 0)}</b> failed${manifest}`
+      : `本地模式 · JSON 持久化 + 进程内事件推送${manifest}`
   $('admin-queue').innerHTML =
     queue && queue.recent && queue.recent.length
       ? queue.recent
@@ -1515,6 +1531,367 @@ function renderSubmitForm() {
   $('toggle-submit').textContent = submitFormOpen ? '收起' : '新增货物'
 }
 
+function stationName(stationId) {
+  return (STATIONS[stationId] && STATIONS[stationId].name) || stationId
+}
+
+function stationPayload(produce) {
+  const journey = journeyOf(produce)
+  return {
+    produceId: produce.id,
+    vegetableName: produce.vegetableName,
+    quantityKg: produce.quantityKg,
+    harvestDate: produce.harvestDate,
+    aiSuggestion: journey.suggestion ? journey.suggestion.recommendation : undefined,
+    batchId: journey.batch ? journey.batch.id : undefined,
+    bookingId: journey.booking ? journey.booking.id : undefined,
+    consumerId: journey.booking ? journey.booking.consumerUid : 'consumer-001',
+    assigneeUid: journey.booking && journey.booking.assignedTo
+      ? journey.booking.assignedTo
+      : 'keeper-001',
+    price: journey.batch ? journey.price : undefined,
+    source: 'live-console',
+    eventId: `evt-${produce.id}`,
+    evidenceRefs: [],
+  }
+}
+
+function hasValue(value) {
+  if (value === undefined || value === null || value === '') return false
+  if (Array.isArray(value)) return value.length > 0
+  return true
+}
+
+function currentProduce() {
+  const id = $('station-goods').value
+  return state.produces.find((item) => item.id === id) || null
+}
+
+function evidenceFor(produceId) {
+  return (state.evidence || []).filter((item) => item.produceId === produceId)
+}
+
+function evidenceStatus(evidence) {
+  if (evidence.status === 'revoked') return 'revoked'
+  if (evidence.status === 'expired') return 'expired'
+  const expiresAt = Date.parse(evidence.expiresAt)
+  return Number.isFinite(expiresAt) && expiresAt < Date.now() ? 'expired' : 'valid'
+}
+
+function evidenceStatusText(status) {
+  return status === 'valid' ? '有效' : status === 'revoked' ? '已撤销' : '已过期'
+}
+
+let currentEvidenceBundle = null
+let evidenceBundleKey = ''
+let evidenceBundleRequest = 0
+
+function renderEvidenceScore(score) {
+  const value = $('evidence-score-value')
+  const verdict = $('evidence-verdict')
+  const bars = $('evidence-score-bars')
+  if (!value || !verdict || !bars) return
+  if (!score) {
+    value.textContent = '—'
+    verdict.textContent = '评分不可用'
+    verdict.className = 'bad'
+    bars.innerHTML = ''
+    return
+  }
+  value.textContent = String(Math.round(score.score * 100))
+  value.style.color =
+    score.verdict === 'pass' ? 'var(--green)' : score.verdict === 'reject' ? 'var(--danger)' : 'var(--gold)'
+  verdict.textContent =
+    (score.verdict === 'pass' ? '可通过' : score.verdict === 'reject' ? '驳回' : '转人工') +
+    (score.humanGateRequired ? ' · 人工闸门' : '')
+  verdict.className = score.verdict === 'pass' ? '' : 'bad'
+  $('evidence-scorebar')?.setAttribute('title', (score.reasons || []).join('\n'))
+  const items = [
+    ['覆盖', 'coverage'],
+    ['一致', 'consistency'],
+    ['置信', 'confidence'],
+    ['权威', 'authority'],
+    ['时效', 'freshness'],
+  ]
+  bars.innerHTML = items
+    .map(([label, key]) => {
+      const percent = Math.round((score.breakdown[key] || 0) * 100)
+      return `<div class="score-bar"><label>${label}<span>${percent}</span></label><i><b style="width:${percent}%"></b></i></div>`
+    })
+    .join('')
+}
+
+async function loadEvidenceBundle(force = false) {
+  const produce = currentProduce()
+  const stationId = $('station-select')?.value
+  if (!produce || !stationId) {
+    currentEvidenceBundle = null
+    evidenceBundleKey = ''
+    renderEvidenceScore(null)
+    return
+  }
+  const evidence = evidenceFor(produce.id)
+  const key = `${produce.id}:${stationId}:${evidence
+    .map((item) => `${item.id}:${item.status}:${item.expiresAt}`)
+    .join('|')}:${state.audit.length}`
+  if (!force && key === evidenceBundleKey) return
+  evidenceBundleKey = key
+  const request = ++evidenceBundleRequest
+  try {
+    const response = await fetch(
+      apiUrl(`/api/produces/${encodeURIComponent(produce.id)}/evidence-bundle?stationId=${encodeURIComponent(stationId)}`)
+    )
+    const payload = await response.json()
+    if (!response.ok || payload.ok === false) {
+      throw new Error((payload.error && payload.error.message) || `HTTP ${response.status}`)
+    }
+    if (request !== evidenceBundleRequest) return
+    currentEvidenceBundle = payload.data
+    renderEvidenceScore(payload.data.score)
+  } catch (error) {
+    if (request !== evidenceBundleRequest) return
+    currentEvidenceBundle = null
+    renderEvidenceScore(null)
+    $('evidence-verdict').textContent = '评分不可用'
+    $('evidence-scorebar')?.setAttribute('title', error.message || '接口不可用')
+  }
+}
+
+async function exportEvidenceBundle() {
+  const produce = currentProduce()
+  if (!produce) {
+    toast('先选择一件货物', true)
+    return
+  }
+  if (!currentEvidenceBundle) {
+    await loadEvidenceBundle(true)
+  }
+  if (!currentEvidenceBundle) {
+    toast('评分或证据包未就绪', true)
+    return
+  }
+  const text = JSON.stringify(currentEvidenceBundle, null, 2)
+  const output = $('evidence-bundle')
+  output.hidden = false
+  output.textContent = text
+  const blob = new Blob([text], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `evidence-${produce.id}-${$('station-select').value}.json`
+  link.click()
+  URL.revokeObjectURL(url)
+  toast('证据包已导出并签名')
+}
+
+async function verifyEvidenceBundle() {
+  if (!currentEvidenceBundle) {
+    await loadEvidenceBundle(true)
+  }
+  if (!currentEvidenceBundle) {
+    toast('先导出或加载证据包', true)
+    return
+  }
+  try {
+    const response = await fetch(apiUrl('/api/evidence/verify'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bundle: currentEvidenceBundle }),
+    })
+    const payload = await response.json()
+    if (!response.ok || payload.ok === false) {
+      throw new Error((payload.error && payload.error.message) || `HTTP ${response.status}`)
+    }
+    const valid = payload.data.valid
+    toast(valid ? '签名有效：证据包未被改动' : '签名无效：证据包可能被篡改', !valid)
+  } catch (error) {
+    toast(error.message, true)
+  }
+}
+
+function renderEvidenceBundle() {
+  const produce = currentProduce()
+  const list = $('evidence-list')
+  const summary = $('evidence-summary')
+  if (!list || !summary) return
+  if (!produce) {
+    list.innerHTML = '<div class="evidence-empty">先选择一件货物。</div>'
+    summary.textContent = '暂无证据'
+    return
+  }
+  const station = STATIONS[$('station-select').value]
+  const evidence = evidenceFor(produce.id)
+  const valid = evidence.filter((item) => evidenceStatus(item) === 'valid')
+  const expired = evidence.filter((item) => evidenceStatus(item) === 'expired')
+  const revoked = evidence.filter((item) => evidenceStatus(item) === 'revoked')
+  const payload = stationPayload(produce)
+  const required = (station && station.requires) || []
+  const satisfied = required.filter((item) => hasValue(payload[item])).length
+  summary.textContent = `材料 ${satisfied}/${required.length} · 有效 ${valid.length} · 过期 ${expired.length} · 撤销 ${revoked.length}`
+
+  list.innerHTML =
+    evidence.length > 0
+      ? evidence
+          .slice()
+          .reverse()
+          .map((item) => {
+            const status = evidenceStatus(item)
+            return `<div class="evidence-item">
+              <div>
+                <b>${esc(item.claim || '未命名证据')}</b>
+                <small>${esc(item.issuer || '未知签发方')} · ${esc(item.evidenceId || item.id)}<br>
+                有效期 ${esc(formatTime(item.expiresAt))} · ${esc(item.digest || '无摘要')}</small>
+              </div>
+              <span class="tag ${status === 'valid' ? 'ok' : 'bad'}">${evidenceStatusText(status)}</span>
+              <button class="ghost small" data-evidence-revoke="${esc(item.id)}">撤销</button>
+            </div>`
+          })
+          .join('')
+      : '<div class="evidence-empty">还没有证据引用。可手动添加，或点“示例证据”。</div>'
+}
+
+function renderStationHistory() {
+  const produce = currentProduce()
+  const list = $('station-history')
+  if (!list) return
+  if (!produce) {
+    list.innerHTML = '<div class="evidence-empty">先选择一件货物。</div>'
+    return
+  }
+  const attempts = (state.stationAttempts || [])
+    .filter((item) => item.produceId === produce.id)
+    .slice(-8)
+    .reverse()
+  list.innerHTML =
+    attempts.length > 0
+      ? attempts
+          .map((item) => {
+            const missing = Array.isArray(item.missing) ? item.missing : []
+            const next = Array.isArray(item.next)
+              ? item.next.map(stationName).join(' → ')
+              : ''
+            return `<div class="attempt-item ${item.status === 'accepted' ? 'ok' : 'bad'}">
+              <b>${esc(stationName(item.stationId))} · ${item.status === 'accepted' ? '已受理' : '未受理'}</b>
+              · ${esc(formatTime(item.createdAt))}<br>
+              ${item.code ? `拒收码 <code>${esc(item.code)}</code>` : '回执已生成'}
+              ${missing.length ? ` · 缺口 ${missing.length}` : ''}
+              ${next ? `<br>下一步：${esc(next)}` : ''}
+            </div>`
+          })
+          .join('')
+      : '<div class="evidence-empty">还没有受理记录。提交一次试试。</div>'
+}
+
+function renderStationsPanel() {
+  const stationSelect = $('station-select')
+  const goodsSelect = $('station-goods')
+  if (!stationSelect || !goodsSelect) return
+  const previousStation = stationSelect.value
+  const previousGoods = goodsSelect.value
+  const stations = Object.values(STATIONS)
+  stationSelect.innerHTML = stations
+    .map((station) => `<option value="${esc(station.id)}">${esc(station.name)}</option>`)
+    .join('')
+  const stationIds = new Set(stations.map((station) => station.id))
+  stationSelect.value = stationIds.has(previousStation)
+    ? previousStation
+    : stationIds.has('review')
+      ? 'review'
+      : stations[0]?.id || ''
+
+  goodsSelect.innerHTML =
+    state.produces.length > 0
+      ? state.produces
+          .map(
+            (produce) =>
+              `<option value="${esc(produce.id)}">${esc(produce.vegetableName)} · ${esc(
+                statusLabel(produce.status)
+              )} · ${esc(produce.id.slice(-8))}</option>`
+          )
+          .join('')
+      : '<option value="">暂无货物，请先新增</option>'
+  if (state.produces.some((produce) => produce.id === previousGoods)) {
+    goodsSelect.value = previousGoods
+  }
+  $('station-version').textContent = state.stationManifestVersion
+    ? `manifest ${state.stationManifestVersion} · ${stations.length} 窗口`
+    : 'manifest 未返回'
+  renderEvidenceBundle()
+  renderStationHistory()
+  loadEvidenceBundle()
+}
+
+function renderStationReceipt(stationId, receipt) {
+  const result = $('station-result')
+  result.className = 'station-result ok'
+  const next = (receipt.next || []).map(stationName).join(' → ') || '旅程终点'
+  result.innerHTML = `<b>${esc(stationName(stationId))} 已受理</b> · 回执 <code>${esc(
+    receipt.receiptId
+  )}</code><br>SLA：${esc(formatTime(receipt.slaDueAt))} · 下一步：${esc(next)}`
+}
+
+function renderStationRejection(stationId, error) {
+  const result = $('station-result')
+  result.className = 'station-result bad'
+  const missing = Array.isArray(error.missing) ? error.missing : []
+  const next = Array.isArray(error.next) ? error.next : []
+  const items = missing
+    .map(
+      (item) =>
+        `<li><code>${esc(item.item)}</code> ${esc(item.howTo || '')}${
+          item.reason ? `（${esc(item.reason)}）` : ''
+        }</li>`
+    )
+    .join('')
+  result.innerHTML = `<b>${esc(stationName(stationId))} 未受理</b> · <code>${esc(
+    error.code || 'REJECTED'
+  )}</code><br>${esc(error.message || '材料不齐')}${
+    items ? `<ul>${items}</ul>` : ''
+  }${
+    next.length
+      ? `下一步：${esc(next.map(stationName).join(' → '))}`
+      : ''
+  }`
+}
+
+async function submitStation() {
+  const stationId = $('station-select').value
+  const produceId = $('station-goods').value
+  const produce = state.produces.find((item) => item.id === produceId)
+  if (!stationId || !produce) {
+    toast('先选择窗口和货物', true)
+    return
+  }
+  const button = $('station-submit')
+  button.disabled = true
+  try {
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `key-${Date.now()}`
+    const response = await fetch(apiUrl(`/api/stations/${stationId}/submissions`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idempotencyKey, payload: stationPayload(produce) }),
+    })
+    const payload = await response.json()
+    if (!response.ok || payload.ok === false) {
+      const error = payload.error || {}
+      renderStationRejection(stationId, error)
+      toast(error.message || '窗口未受理', true)
+      return
+    }
+    renderStationReceipt(stationId, payload.data)
+    toast(`${stationName(stationId)} 已受理：${payload.data.receiptId}`)
+    await refresh()
+  } catch (error) {
+    renderStationRejection(stationId, { code: 'NETWORK', message: error.message })
+    toast(error.message, true)
+  } finally {
+    button.disabled = false
+  }
+}
+
 function render() {
   ensureSelection()
   renderSummary()
@@ -1524,6 +1901,7 @@ function render() {
   renderAuditor()
   renderRules()
   renderAdmin()
+  renderStationsPanel()
   renderFeed()
   renderAiStatus()
 }
@@ -1586,6 +1964,7 @@ async function refresh() {
     throw new Error(error.message || error.code || `HTTP ${response.status}`)
   }
   state = payload
+  applyStations(state.stations)
   if (!formInitialized) {
     formInitialized = true
     submitFormOpen = state.produces.length === 0
@@ -1826,6 +2205,89 @@ $('drain-queue').addEventListener('click', async () => {
   }
 })
 
+$('station-submit').addEventListener('click', submitStation)
+
+$('station-select').addEventListener('change', () => {
+  renderEvidenceBundle()
+  renderStationHistory()
+  loadEvidenceBundle(true)
+})
+
+$('station-goods').addEventListener('change', () => {
+  renderEvidenceBundle()
+  renderStationHistory()
+  loadEvidenceBundle(true)
+})
+
+$('evidence-add').addEventListener('click', async () => {
+  const produce = currentProduce()
+  if (!produce) {
+    toast('先选择一件货物', true)
+    return
+  }
+  const claim = $('evidence-claim').value.trim() || 'quality_passed'
+  const issuer = $('evidence-issuer').value.trim()
+  const expiresDate = $('evidence-expires').value
+  const digest = $('evidence-digest').value.trim()
+  if (!issuer || !expiresDate || !digest) {
+    toast('签发方、有效期、摘要都要填', true)
+    return
+  }
+  try {
+    await api('/api/evidence', {
+      produceId: produce.id,
+      claim,
+      issuer,
+      expiresAt: `${expiresDate}T23:59:59Z`,
+      digest,
+    })
+    await refresh()
+    toast('证据已添加')
+  } catch (error) {
+    toast(error.message, true)
+  }
+})
+
+$('evidence-export').addEventListener('click', exportEvidenceBundle)
+
+$('evidence-verify').addEventListener('click', verifyEvidenceBundle)
+
+$('evidence-demo').addEventListener('click', async () => {
+  const produce = currentProduce()
+  if (!produce) {
+    toast('先选择一件货物', true)
+    return
+  }
+  const expires = new Date(Date.now() + 180 * 24 * 3600 * 1000)
+    .toISOString()
+    .slice(0, 10)
+  try {
+    await api('/api/evidence', {
+      produceId: produce.id,
+      claim: 'quality_passed',
+      issuer: '县农检站',
+      expiresAt: `${expires}T23:59:59Z`,
+      digest: `sha256:demo-${Date.now()}`,
+    })
+    await refresh()
+    toast('示例证据已添加（有效期 180 天）')
+  } catch (error) {
+    toast(error.message, true)
+  }
+})
+
+$('evidence-list').addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-evidence-revoke]')
+  if (!button) return
+  try {
+    await api('/api/evidence/revoke', { id: button.dataset.evidenceRevoke })
+    await refresh()
+    toast('证据已撤销')
+  } catch (error) {
+    toast(error.message, true)
+  }
+})
+
 $('reset').addEventListener('click', async () => {
   try {
     await api('/api/reset', {})
@@ -1852,6 +2314,7 @@ if (useSse && typeof EventSource !== 'undefined') {
   const events = new EventSource(apiUrl('/events'))
   events.addEventListener('state', (event) => {
     state = JSON.parse(event.data)
+    applyStations(state.stations)
     render()
     maybeAutoReview()
   })

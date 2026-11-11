@@ -21,6 +21,8 @@ Thumbs.db
 
 # Rehearsal live console secrets
 rehearsal/live-console/.env
+rehearsal/live-console/.env.*
+!rehearsal/live-console/.env.example
 
 # Rehearsal live console runtime data
 rehearsal/live-console/data/

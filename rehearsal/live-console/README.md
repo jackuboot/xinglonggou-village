@@ -22,6 +22,8 @@ cp .env.example .env    # 可选：填入 DEEPSEEK_API_KEY；不填则规则兜�
 npm run dev             # http://127.0.0.1:4310
 npm run typecheck
 npm run smoke:local     # 需要服务已启动
+npm run smoke:stations  # 窗口受理：回执 / 一次性告知 / 幂等
+npm run check:secrets   # 扫描跟踪/未忽略文件中的密钥
 npm run test:ai         # 4 个 AI 审核场景矩阵（需要服务已启动 + 密钥）
 npm run check:deepseek  # 有密钥时验证 DeepSeek 连通性
 npm run seed:demo       # 生成一组货物流转演示数据（默认云端）
@@ -81,6 +83,47 @@ LC_API="https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloud
 
 种子示例（`npm run seed:demo`）：土豆 200kg 已派单；大白菜 150kg 待审核；高山云雾茶 5kg 待质检（自检异常，改道质检站等待人工拍板）。实际页面会随审核、下单等操作变化。
 
+### 窗口 manifest（2026-11-03.1）
+
+8 个窗口的能力已经抽成机器可读 manifest：
+
+- 权威文件：`shared/stations.json`；云端函数目录保留一份 `cloudfunctions/live-console-api/stations.json`，改动后运行 `npm run sync:stations` 同步；
+- 字段：`accepts / requires / optional / rejects / next / slaHours / auth / sideEffects / humanGate / branch / monitor`；
+- 本地：`GET /api/stations` 返回整包，`GET /api/stations/{id}/requirements` 返回单个窗口的受理条件；
+- 云端：`action: "stations"` 或 `GET /api/stations` 返回整包，`action: "station.requirements"` + `stationId` 返回单个窗口（已部署）；
+- `snapshot()` 同时返回 `stations` 与 `stationManifestVersion`，UI 从快照读取 manifest，世界地图的悬停标题会显示“受理 / 需要 / 下一步”；
+- 还没实现：跨机构签发方互认、自动核验、公钥/证书体系；当前已支持证据列出/添加/撤销、受理历史、覆盖度评分与 HMAC 签名导出/验签。
+
+### 窗口受理面板
+
+页面底部新增「窗口受理」：
+
+- 选择窗口和货物，点“提交受理”；
+- 受理成功返回 `receiptId`、SLA 和下一站；
+- 拒收一次性返回全部 `missing[]`（每项带 `howTo`）和 `next[]`，不挤牙膏；
+- 每次提交带 `idempotencyKey`，重复点击不会生成第二张回执；
+- 本地接口：`POST /api/stations/{id}/submissions`；云端：`action=station.submit`（已部署）；
+- 证据引用会校验 `evidenceId / issuer / expiresAt / digest`，过期或撤销返回 `EVIDENCE_EXPIRED`。
+
+### 证据包 UI
+
+「窗口受理」面板下方是证据包与受理历史：
+
+- **证据引用**：列出 claim、签发方、证据编号、有效期、摘要和状态（有效 / 过期 / 撤销）；可手动添加，也可点“示例证据”；
+- **材料摘要**：显示当前窗口的必填材料满足度，以及有效 / 过期 / 撤销证据数量；
+- **受理历史**：显示该货物最近 8 次提交，成功显示回执，失败显示拒收码、缺口数和下一站；
+- **自动附着**：提交时服务端会把该货物的证据引用自动附到 payload，前端不重复搬运材料本体；
+- 证据与受理历史写入 `data/state.json`，重启后仍在；`reset` 会清空。
+
+### 证据评分与签名导出
+
+- **评分**：`coverage / consistency / confidence / authority / freshness` 加权，公式见《预警与审计规则设计》第 6 节；
+- 评分是确定性规则，不使用模型自报置信度；`verdict` 只是证据质量结论，人工闸门单独标记；
+- **导出**：`GET /api/produces/{id}/evidence-bundle?stationId=...` 生成带 `HMAC-SHA256` 签名的 JSON，包含 subject、checklist、evidence、score、signature；
+- 密钥从 `EVIDENCE_SIGNING_KEY` 读取；未配置时使用 `demo-only` 密钥并在签名里标 `demoKey: true`，不伪装成生产签名；当前本地 `.env` 与云端已配置同一真实密钥（`keyId: cloud-20261103`，`demoKey: false`）；
+- **验签**：`POST /api/evidence/verify` 接收 bundle，返回 `valid`；篡改任一字段即失败；
+- UI 的“导出签名”会下载 JSON 并展示内容，“验证签名”会调用验签接口。
+
 ### 预警可读性
 
 - 标题用业务对象，例如“大白菜 · 批次 PC-CB4A26 上架后仍无订单”，不显示 `unsold_batch`、`batch-xxx`；
@@ -114,6 +157,20 @@ LC_API="https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloud
 | 重置 | 清空业务数据与队列，保留入库员种子数据 |
 
 这不是 CKafka/TDMQ，而是预演阶段用 PG 事务表实现的 outbox/queue。接口语义与 broker 对齐，后续可替换为真实消息队列。
+
+## 证据签名密钥
+
+- `EVIDENCE_SIGNING_KEY`：HMAC-SHA256 密钥；本地 `.env` 与云端已配置同一密钥；不配置时回退 `demo-only-evidence-key`，签名里 `demoKey: true`；
+- `EVIDENCE_SIGNING_KEY_ID`：密钥标识，便于轮换和审计；
+- 本地写入 `.env`，云端写入云函数环境变量；不要把密钥提交到仓库；
+- 签名只证明“证据包未被改动”，不等于签发方身份认证；跨机构互认仍需公钥/证书体系。
+
+## 密钥与开源边界
+
+- `.env` 已被 `.gitignore` 忽略；`.env.example` 只保留变量名，不写值；
+- DeepSeek 密钥与证据签名密钥只放在本地 `.env` 和 CloudBase 云函数环境变量；
+- `npm run check:secrets` 扫描跟踪文件与未忽略的新文件，发现常见密钥格式会失败；它只输出文件/行号，不输出值；
+- **不要直接粘贴 `tcb fn detail` 的输出**：该命令会把环境变量值明文显示在终端；如果需要检查配置，只报告变量名或使用脚本做存在性校验。
 
 ## DeepSeek
 
@@ -160,6 +217,7 @@ AI 返回结构不只是结论：
 - 云端 UI 用轮询而不是 SSE（HTTP 访问服务不适合长连接）；
 - 个人版环境不支持 CloudBase Run 容器部署；本方案使用“云函数 + HTTP 访问服务 + 静态托管”；
 - 消息队列是 PostgreSQL 实现，不是独立 broker；
+- 窗口 manifest、`POST submissions`、证据包 UI、评分与 HMAC 签名已在本地与云端实现；证据包 UI、覆盖度评分与 HMAC 签名导出已实现；签发方互认与自动核验未实现；
 - 预警规则仍是确定性规则，未接入模型推理。
 
 ## 验证记录

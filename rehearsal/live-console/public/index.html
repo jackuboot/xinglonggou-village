@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>兴隆沟村 · 货物流转控制台</title>
-    <link rel="stylesheet" href="./styles.css?v=20261019o" />
+    <link rel="stylesheet" href="./styles.css?v=20261103c" />
   </head>
   <body>
     <header class="topbar">
@@ -75,6 +75,57 @@
         <h3>队列事件</h3>
         <div id="admin-queue" class="list compact"></div>
       </div>
+      <div class="ops-panel wide">
+        <div class="ops-head">
+          <h2>窗口受理与证据包</h2>
+          <span id="station-version" class="sub">manifest 加载中</span>
+        </div>
+        <div class="station-form">
+          <select id="station-select" aria-label="选择窗口"></select>
+          <select id="station-goods" aria-label="选择货物"></select>
+          <button id="station-submit" class="secondary small">提交受理</button>
+        </div>
+        <div id="station-result" class="station-result">
+          选择窗口与货物，提交后返回回执，或一次性返回全部缺口与下一步。
+        </div>
+        <div class="evidence-scorebar" id="evidence-scorebar">
+          <div class="score-main">
+            <span>证据评分</span>
+            <b id="evidence-score-value">—</b>
+            <em id="evidence-verdict">待计算</em>
+          </div>
+          <div class="score-bars" id="evidence-score-bars"></div>
+          <div class="score-actions">
+            <button id="evidence-export" class="secondary small">导出签名</button>
+            <button id="evidence-verify" class="ghost small">验证签名</button>
+          </div>
+        </div>
+        <pre id="evidence-bundle" class="bundle-output" hidden></pre>
+        <div class="evidence-grid">
+          <div class="evidence-col">
+            <div class="evidence-title">
+              <h3>证据引用</h3>
+              <span id="evidence-summary" class="sub">暂无证据</span>
+            </div>
+            <div id="evidence-list" class="list compact"></div>
+            <div class="evidence-add">
+              <input id="evidence-claim" placeholder="claim，如 quality_passed" aria-label="证据主张" />
+              <input id="evidence-issuer" placeholder="签发方" aria-label="签发方" />
+              <input id="evidence-expires" type="date" aria-label="有效期" />
+              <input id="evidence-digest" placeholder="摘要，如 sha256:..." aria-label="摘要" />
+              <button id="evidence-add" class="ghost small">添加</button>
+              <button id="evidence-demo" class="ghost small">示例证据</button>
+            </div>
+          </div>
+          <div class="evidence-col">
+            <div class="evidence-title">
+              <h3>受理历史</h3>
+              <span class="sub">最近 8 次</span>
+            </div>
+            <div id="station-history" class="list compact"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section class="feed">
@@ -86,7 +137,7 @@
     </section>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="./config.js?v=20261019o"></script>
-    <script src="./app.js?v=20261019o" type="module"></script>
+    <script src="./config.js?v=20261103c"></script>
+    <script src="./app.js?v=20261103c" type="module"></script>
   </body>
 </html>

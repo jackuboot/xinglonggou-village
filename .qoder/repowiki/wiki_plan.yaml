@@ -18,6 +18,8 @@ repowiki:
       author: JackUboot
     - text: 禁止在 wiki 中输出真实密钥、令牌、完整手机号等敏感信息；手机号登录只描述格式校验规则（/^1[3-9]\d{9}$/，+86 前缀）。
       author: JackUboot
+    - text: rehearsal/ 是独立预演工程，不属于两套生产子项目（web/、dashboard/）；live-console 的本地服务复用 five-role-loop/src/application 的 TypeScript 应用层，cloudfunctions/live-console-api 是同一业务规则的独立 JS 移植，规则 ID/阈值改动必须两边同步；固定演示身份、无登录、PostgreSQL outbox 队列、UI 层货物自治均为预演边界，禁止写成已上线的生产能力。
+      author: JackUboot
 
   documents:
     - title: 项目总览（README）
@@ -50,6 +52,11 @@ repowiki:
       hints: 职责范围为 docs/architecture/（login-auth-flow.puml、admin-auth-flow.puml、flow-evidence.md、flow-risks-and-gaps.md）；更新时序图描述时必须附 sourceRefs 行号证据；风险与缺口页单独跟踪未闭环项。
       parent: ""
 
+    - title: 06 · 预演控制台（rehearsal/）
+      goal: 货物流转端到端预演：五角色最小闭环、本地 Express + SSE 与 CloudBase 云函数 + 静态托管两种运行形态、PostgreSQL 事件队列、DeepSeek 审核建议与规则兜底、预警规则包与生命周期、UI 货物自治层（模拟）及其后端化缺口。
+      hints: 职责范围为 rehearsal/live-console/ 与 rehearsal/five-role-loop/；本地 server.ts 复用 five-role-loop 的 domain/application/adapters，云端 cloudfunctions/live-console-api 是独立 JS 移植，改状态机或规则包时两侧必须同步；必须标注预演边界——固定演示身份无登录、PG 事务表队列不是独立 broker、预警阈值是演示默认值、货物自治仅为 UI 决策器；DeepSeek 只写建议审计、不改业务状态，缺密钥或异常时明确规则兜底；密钥只写环境变量名，不写值。
+      parent: ""
+
 knowledgecard:
   notes:
     - text: 模块边界：web/（SEO 静态官网）与 dashboard/（五角色数字工作台）是两个完全独立的子项目，无共享代码与依赖；知识卡按子项目划分，不要合并描述。
@@ -63,4 +70,6 @@ knowledgecard:
     - text: 角色模型：五角色 farmer/keeper/consumer/auditor/admin；consumer 为隐式默认（所有登录用户自动拥有）；effectiveRoles() = 数据库授权 + 隐式 consumer，admin 恒在末尾；授权写操作仅经管理后台 → roles-admin 云函数。
       author: JackUboot
     - text: 鉴权链路：手机号+短信验证码登录（@cloudbase/js-sdk），登录态存 localStorage；身份只信云函数上下文 TCB_UUID；前端异常一律兜底最小权限 []。
+      author: JackUboot
+    - text: rehearsal/ 预演模块：five-role-loop 是领域/应用参考实现（domain 类型与工具契约、role-gateway、active-agents、alert-rules、内存适配器、测试）；live-console 是端到端预演（本地 Express+SSE+JSON 持久化；云端 live-console-api 用 PostgreSQL 的 lc_entities/lc_events、静态托管 /live/、轮询）。云端 domain.js 与 alert-rules.js 是 TS 版本的 JS 移植，规则 ID/阈值双向同步；预警规则包版本 2026-10-19.1。
       author: JackUboot

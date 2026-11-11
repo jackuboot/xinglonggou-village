@@ -318,7 +318,7 @@ unsold_batch · 目标 batch-cb4a260a · critical
 模拟 24 小时后扫描：created=1
   type=unsold_batch ageMinutes=1478 thresholdMinutes=1440 severity=warn
 规则版本：2026-10-19.1
-单元测试：12 passed
+单元测试：12 条规则相关用例通过（当前总测试 17 条）
   覆盖未到观察期不告警 / warn / critical 升级 / 去重 / 订单出现后自动解除
 ```
 
@@ -330,6 +330,98 @@ UI：
 - 规则评估与告警生命周期写入审计：`alert.scanned / raised / escalated / resolved`。
 
 设计文档：[预警与审计规则设计](../../docs/knowledge/架构与技术选型/预警与审计规则设计.md)。当前阈值是预演默认值；正式版需接业务日历、村规/政策配置、通知渠道和规则管理后台。
+
+## 窗口 manifest（2026-11-03）
+
+```text
+manifest：shared/stations.json 2026-11-03.1
+窗口数：8（提交港 / 审核站 / 质检维修站 / 入库站 / 上架站 / 交易港 / 履约站 / 审计灯塔）
+本地接口：GET /api/stations → 200
+单窗口：GET /api/stations/review/requirements → 200（requires/optional/rejects/next/slaHours/auth）
+快照字段：stations / stationManifestVersion → 已返回
+UI：世界地图悬停标题显示“受理 / 需要 / 下一步”；管理区显示“窗口契约 2026-11-03.1”
+验证：npm run typecheck 通过；五个窗口标题抽查通过
+```
+
+云端函数已部署并验证：`/api/state` 返回 8 个 stations 与 `stationManifestVersion`，`/api/stations`、`/api/produces/{id}/evidence-bundle`、`/api/evidence/verify` 均可用；云端已配置真实 `EVIDENCE_SIGNING_KEY`（keyId `cloud-20261103`），签名为 `demoKey: false`；DeepSeek 密钥保留。
+
+本地与云端已统一密钥：本地 `.env` 与云函数环境变量使用同一 `EVIDENCE_SIGNING_KEY`，`keyId=cloud-20261103`；本地包交云端验签、云端包交本地验签均返回 `valid: true`。
+
+云端 UI（`/live/`）实测：8 个窗口、3 件货物；证据评分显示 96；导出带 `HMAC-SHA256`，验签提示“签名有效”；质检站提交流程返回 `MISSING_EVIDENCE`（缺 `quantityPhoto`）。静态托管与云函数均已部署。
+
+## 窗口提交与一次性告知（2026-11-03）
+
+```text
+POST /api/stations/origin/submissions
+  { idempotencyKey, payload: { vegetableName, quantityKg, harvestDate } }
+  → 201 accepted + receiptId + slaDueAt + next
+
+POST /api/stations/review/submissions
+  { idempotencyKey, payload: { produceId } }
+  → 422 MISSING_EVIDENCE
+    missing: [{ item: "aiSuggestion", reason: "required", howTo: "先在审核站生成 AI 建议" }]
+    next: ["warehouse", "inspection"]
+
+POST /api/stations/review/submissions（evidenceRefs.expiresAt 已过期）
+  → 422 EVIDENCE_EXPIRED
+    missing: [{ item: "evidenceRefs[0]", reason: "expired", howTo: "重新向签发方核验或补办证据" }]
+
+同一 idempotencyKey 重复提交 → 返回同一 receiptId，不产生第二张回执
+```
+
+UI：页面底部「窗口受理」选择窗口 + 货物，提交后显示回执或 `missing[] / next[]`；本地与云端走同一契约。纯函数测试 5 条通过（`station-contract.test.ts`）。复现：`npm run smoke:stations`（本地服务已启动），输出 accepted / idempotent / MISSING_EVIDENCE / EVIDENCE_EXPIRED 四段。
+
+## 证据包 UI（2026-11-03）
+
+```text
+POST /api/evidence
+  { produceId, claim, issuer, expiresAt, digest }
+  → 201 evidence（过期日期自动标 expired）
+
+POST /api/evidence/revoke { id } → status revoked
+GET  /api/evidence?produceId=... → 该货物的证据引用
+state.evidence / state.stationAttempts → 快照返回证据与受理历史
+```
+
+验证：
+
+- 添加有效证据后，审核站受理成功；
+- 添加过期证据后，审核站返回 `EVIDENCE_EXPIRED`；
+- 撤销过期证据后重提，受理成功；
+- UI 摘要显示“材料 2/2 · 有效 1 · 过期 0 · 撤销 1”，受理历史显示最近 8 次；
+- 证据与受理历史写入 `data/state.json`，重启后仍在；`reset` 会清空。
+
+## 证据评分与签名（2026-11-03）
+
+```text
+GET /api/produces/{id}/evidence-bundle?stationId=review
+  → score: { score, verdict, breakdown: { coverage, consistency, confidence, authority, freshness } }
+  → signature: { alg: HMAC-SHA256, keyId: cloud-20261103, demoKey: false }
+
+POST /api/evidence/verify { bundle }
+  → { valid: true }；篡改 subject 后 → { valid: false }
+```
+
+验证：
+
+- 评分 100：coverage 100 / consistency 100 / confidence 100 / authority 100 / freshness ~100；
+- 缺必填材料 → coverage 下降、verdict=review；
+- 过期证据 → freshness=0、verdict=review；
+- 有效+过期同 claim → consistency 下降、verdict=review；
+- UI 显示分数、五维条、verdict；导出后 `signature.alg=HMAC-SHA256`；验签提示“签名有效”；
+- 无 `EVIDENCE_SIGNING_KEY` 时明确 `demoKey: true`，不冒充生产签名。
+
+## 密钥与开源边界（2026-11-03）
+
+```text
+npm run check:secrets
+→ secret scan passed: 33 files, 0 hits
+```
+
+- `.env` 已忽略；`.env.example` 只有变量名；
+- 跟踪文件与未忽略的新文件中未发现 DeepSeek / 腾讯云 / GitHub token / 私钥；
+- git 历史未发现 `.env` 被提交，也未匹配常见密钥格式；
+- `tcb fn detail` 会明文显示环境变量，不作为可分享的输出；本次只记录了变量名。
 
 ## 未验证
 

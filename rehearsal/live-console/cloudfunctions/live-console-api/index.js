@@ -6,6 +6,11 @@
 const { handle } = require('./domain')
 
 const ACTIONS = {
+  '/stations': 'stations',
+  '/evidence': 'evidence.add',
+  '/evidence/revoke': 'evidence.revoke',
+  '/evidence/verify': 'evidence.verify',
+  '/evidence/bundle': 'evidence.bundle',
   '/farmer/submit': 'farmer.submit',
   '/keeper/review': 'keeper.review',
   '/keeper/review-ai': 'keeper.review-ai',
@@ -110,7 +115,17 @@ exports.main = async (event = {}, context = {}) => {
     return httpResponse(200, { ok: true, data: { service: 'live-console-api' } })
   }
 
-  const action = method === 'GET' && path === '/state' ? 'state' : ACTIONS[path] || body.action
+  const requirementMatch = path.match(/^\/stations\/([^/]+)\/requirements$/)
+  const submissionMatch = path.match(/^\/stations\/([^/]+)\/submissions$/)
+  const bundleMatch = path.match(/^\/produces\/([^/]+)\/evidence-bundle$/)
+  const action =
+    method === 'GET' && path === '/state'
+      ? 'state'
+      : ACTIONS[path] ||
+        (requirementMatch ? 'station.requirements' : null) ||
+        (submissionMatch ? 'station.submit' : null) ||
+        (bundleMatch ? 'evidence.bundle' : null) ||
+        body.action
   if (!action) {
     return httpResponse(404, {
       ok: false,
@@ -118,7 +133,14 @@ exports.main = async (event = {}, context = {}) => {
     })
   }
 
-  const result = await handle(action, body)
+  const actionBody = requirementMatch
+    ? { ...body, stationId: requirementMatch[1] }
+    : submissionMatch
+      ? { ...body, stationId: submissionMatch[1] }
+      : bundleMatch
+        ? { ...body, produceId: bundleMatch[1] }
+        : body
+  const result = await handle(action, actionBody)
   if (action === 'state' && result && result.produces) {
     return httpResponse(200, result)
   }

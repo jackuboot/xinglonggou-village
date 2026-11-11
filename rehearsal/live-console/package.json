@@ -13,7 +13,10 @@
     "smoke:deepseek-cloud": "node scripts/cloud-deepseek.mjs",
     "test:ai": "node scripts/ai-flow-matrix.mjs",
     "seed:demo": "node scripts/seed-cloud-demo.mjs",
-    "check:deepseek": "node scripts/check-deepseek.mjs"
+    "check:deepseek": "node scripts/check-deepseek.mjs",
+    "sync:stations": "node scripts/sync-stations.mjs",
+    "smoke:stations": "node scripts/station-smoke.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.8",

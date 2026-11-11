@@ -21,6 +21,9 @@
 | [02-工作台-dashboard.md](02-工作台-dashboard.md) | `dashboard/` 架构：分层、路由、懒加载、网关流程 | `dashboard/src/` |
 | [03-角色与权限.md](03-角色与权限.md) | 五角色模型、授权存储、云函数安全设计 | `dashboard/src/core/roles.js`、`cloudfunctions/roles-admin/` |
 | [04-部署与环境.md](04-部署与环境.md) | 环境信息、部署脚本、引导脚本、诊断工具 | `*/deploy.ps1`、`dashboard/scripts/` |
+| [06-预演控制台-rehearsal.md](06-预演控制台-rehearsal.md) | 货物流转 E2E 预演：五角色闭环、云函数/静态托管、PG 事件队列、DeepSeek 建议、预警规则包 | `rehearsal/five-role-loop/`、`rehearsal/live-console/` |
+
+> `rehearsal/` 是设计阶段的预演工程，不是生产子项目，固定演示身份、未接登录；其能力边界以 06 页为准。
 
 ## 业务闭环（一图流）
 
