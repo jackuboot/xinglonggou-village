@@ -1,0 +1,13 @@
+{
+  "envId": "hushed-lark-d0g1cfkyfceac8151",
+  "functionRoot": "./cloudfunctions",
+  "functions": [
+    {
+      "name": "roles-admin",
+      "handler": "index.main",
+      "timeout": 20,
+      "memory": 256,
+      "installDependency": true
+    }
+  ]
+}
