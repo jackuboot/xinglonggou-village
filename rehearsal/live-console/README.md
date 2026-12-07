@@ -6,9 +6,9 @@
 
 | 内容 | 地址 |
 | --- | --- |
-| 控制台 UI（CloudBase 静态托管） | https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.tcloudbaseapp.com/live/ |
-| API（HTTP 访问服务） | https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloudbase.com/api |
-| CloudBase 环境 | `bigfish-2026-d4gixfnab6e09d0f2` |
+| 控制台 UI（CloudBase 静态托管） | https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/live/ |
+| API（HTTP 访问服务） | https://hushed-lark-d0g1cfkyfceac8151-1253692163.ap-shanghai.app.tcloudbase.com/api |
+| CloudBase 环境 | `hushed-lark-d0g1cfkyfceac8151` |
 | 云函数 | `live-console-api` |
 
 首次打开测试域名会出现 CloudBase 的“页面访问提示”，点“确定访问”即可。
@@ -40,7 +40,7 @@ tcb service create -p api -f live-console-api
 npm run build:hosting
 MSYS_NO_PATHCONV=1 tcb hosting deploy hosting /live
 npm run smoke:cloud
-LC_API="https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloudbase.com/api" npm run test:ai
+LC_API="https://hushed-lark-d0g1cfkyfceac8151-1253692163.ap-shanghai.app.tcloudbase.com/api" npm run test:ai
 ```
 
 - Git Bash 下部署静态托管必须加 `MSYS_NO_PATHCONV=1`，否则 `/live` 会被改写成 `C:/Program Files/Git/live`；

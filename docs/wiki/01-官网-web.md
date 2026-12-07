@@ -29,14 +29,14 @@
 ## SEO 要点
 
 - 完整 meta：description / keywords / canonical / Open Graph / Twitter Card / JSON-LD 结构化数据。
-- `robots.txt` 单独部署到**域名根目录**（官网本体在子路径，爬虫只认根目录的 robots.txt）。
+- 官网部署在域名根路径，`dist/robots.txt` 随静态托管直接落到 `/robots.txt`。
 
 ## 部署（deploy.ps1）
 
 1. `node scripts\build.js` 构建 `dist/`。
-2. `tcb hosting deploy dist /9e3840e6-7054-452d-b9f5-5462917056e2 -e <环境ID>` 部署到 CloudBase 静态托管子路径。
-3. 追加部署 `dist\robots.txt` 到 `/robots.txt`（失败不阻塞）。
+2. `tcb hosting deploy dist / -e <环境ID>` 部署到 CloudBase 静态托管根路径。
 
 ## 同步记录
 
+- 2026-12-07 切换 CloudBase 环境为 `hushed-lark-d0g1cfkyfceac8151`，官网改为根路径部署。
 - 2026-10-16 初始生成，基于 commit 6819374。

@@ -6,9 +6,9 @@ repowiki:
       author: JackUboot
     - text: 业务闭环固定为：农户生产(farmer) → 入库员入库/代理发布(keeper) → 消费者预约使用(consumer) → 审计员核查(auditor)；consumer 是所有登录用户的隐式默认角色，无需授权；admin 独立于四角色闭环，负责用户授权与系统管理；系统支持一人多角色。
       author: JackUboot
-    - text: 当前唯一部署环境是 CloudBase 环境 bigfish-2026-d4gixfnab6e09d0f2（官网在该环境静态托管的子路径下，工作台在同域名的 /app/ 子路径）；更换环境时必须同步修改 dashboard/src/core/config.js、web/content/site.json 的 url/dashboardUrl、两个 deploy.ps1，记录部署相关内容时保留这一易漏点提示。
+    - text: 当前唯一部署环境是 CloudBase 环境 hushed-lark-d0g1cfkyfceac8151（官网部署在静态托管根路径，工作台在同域名的 /app/ 子路径）；更换环境时必须同步修改 dashboard/src/core/config.js、web/content/site.json 的 url/dashboardUrl、两个 deploy.ps1、dashboard/scripts/set-super-admin.mjs，记录部署相关内容时保留这一易漏点提示。
       author: JackUboot
-    - text: 官网 robots.txt 必须部署到域名根目录才生效（官网本体在子路径，爬虫只认根目录的 robots.txt）；web/dist/ 是构建产物，禁止手改。
+    - text: 官网 robots.txt 随 web/dist 部署到域名根目录；web/dist/ 是构建产物，禁止手改。
       author: JackUboot
     - text: dashboard 的 vue-router 刻意使用 hash 模式（静态托管无需配置 SPA 404 回退，任意路径刷新直达），不要建议改成 history 模式。
       author: JackUboot

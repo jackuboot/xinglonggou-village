@@ -8,10 +8,10 @@
 
 | 子项目 | 定位 | 技术栈 | 线上地址 |
 | --- | --- | --- | --- |
-| `web/` | 官网（SEO 静态站） | 原生 HTML/CSS/JS + 自研微模板构建脚本 | `…tcloudbaseapp.com/9e3840e6-7054-452d-b9f5-5462917056e2/` |
+| `web/` | 官网（SEO 静态站） | 原生 HTML/CSS/JS + 自研微模板构建脚本 | `…tcloudbaseapp.com/`（根路径） |
 | `dashboard/` | 数字工作台（五角色应用） | Vue 3 + vue-router(hash) + Vite + 腾讯云 CloudBase | `…tcloudbaseapp.com/app/` |
 
-两个子项目部署在**同一个 CloudBase 环境**（环境 ID：`bigfish-2026-d4gixfnab6e09d0f2`）的静态托管下，官网在子路径、工作台在 `/app/`。
+两个子项目部署在**同一个 CloudBase 环境**（环境 ID：`hushed-lark-d0g1cfkyfceac8151`）的静态托管下，官网在根路径、工作台在 `/app/`。
 
 ## 页面索引
 

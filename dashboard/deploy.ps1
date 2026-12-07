@@ -5,14 +5,17 @@
 $ErrorActionPreference = "Stop"
 Set-Location -Path $PSScriptRoot
 
+$ENV_ID = "hushed-lark-d0g1cfkyfceac8151"
+$HOST = "https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com"
+
 npm run build
 if ($LASTEXITCODE -ne 0) { Write-Host "[X] Build failed, deploy cancelled." -ForegroundColor Red; exit 1 }
 
-tcb hosting deploy dist /app -e bigfish-2026-d4gixfnab6e09d0f2
+tcb hosting deploy dist /app -e $ENV_ID
 if ($LASTEXITCODE -ne 0) { Write-Host "[X] Deploy failed." -ForegroundColor Red; exit 1 }
 
 Write-Host ""
-Write-Host "[OK] Dashboard live: https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.tcloudbaseapp.com/app/" -ForegroundColor Green
+Write-Host "[OK] Dashboard live: $HOST/app/" -ForegroundColor Green
 Write-Host ""
 
 # ---------- First super admin (run once; press Enter to skip) ----------

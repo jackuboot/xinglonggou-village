@@ -8,7 +8,7 @@ const source = path.join(root, 'public')
 const target = path.join(root, 'hosting')
 const apiBase = (
   process.env.LC_API_BASE ||
-  'https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloudbase.com'
+  'https://hushed-lark-d0g1cfkyfceac8151-1253692163.ap-shanghai.app.tcloudbase.com'
 ).replace(/\/$/, '')
 
 fs.rmSync(target, { recursive: true, force: true })

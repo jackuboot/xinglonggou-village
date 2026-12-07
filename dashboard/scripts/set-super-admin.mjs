@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process'
 
-const ENV_ID = 'bigfish-2026-d4gixfnab6e09d0f2'
+const ENV_ID = 'hushed-lark-d0g1cfkyfceac8151'
 const cliJs = 'C:/Program Files/nodejs/node_modules/@cloudbase/cli/bin/tcb'
 
 const phone = String(process.argv[2] || '').trim().replace(/^\+86/, '')

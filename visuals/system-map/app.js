@@ -318,7 +318,7 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-  const CLOUD_API = 'https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloudbase.com/api';
+  const CLOUD_API = 'https://hushed-lark-d0g1cfkyfceac8151-1253692163.ap-shanghai.app.tcloudbase.com/api';
   const params = new URLSearchParams(location.search);
   const apiParam = params.get('api');
   const LIVE_API = (

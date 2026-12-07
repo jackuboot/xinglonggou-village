@@ -25,7 +25,7 @@ python -m http.server 4320
 
 默认读取 live-console 云端 `/state`：
 
-`https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.ap-shanghai.app.tcloudbase.com/api`
+`https://hushed-lark-d0g1cfkyfceac8151-1253692163.ap-shanghai.app.tcloudbase.com/api`
 
 - 右上角徽标显示 `LIVE · 已连接` / `离线 · 演示数据`；`刷新` 可手动重取，页面每 30 秒自动同步；
 - 节点计数会按真实状态更新：货物、待审、质检异常、入库/批次、订单、已派单、待处置预警、审计事件、队列、窗口数、证据引用与受理失败次数；证据节点读取 `state.evidence` 中未撤销的引用数，旧云端未返回时保留设计条目；

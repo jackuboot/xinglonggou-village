@@ -1,5 +1,7 @@
 # live-console 验证记录
 
+> 2026-12-07 备注：以下为旧环境 `bigfish-2026-d4gixfnab6e09d0f2` 的历史验证结果；该环境已失效（`INVALID_ENV`）。新环境 `hushed-lark-d0g1cfkyfceac8151` 需重新部署云函数与 HTTP 访问服务后复测。
+
 - 验证日期：2026-10-19
 - 环境：CloudBase `bigfish-2026-d4gixfnab6e09d0f2`（个人版）
 - 云函数：`live-console-api`（Nodejs18.15，超时 60s，内存 256MB）

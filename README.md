@@ -4,8 +4,8 @@
 
 | 子项目 | 定位 | 技术栈 | 在线地址 |
 | --- | --- | --- | --- |
-| `web/` | 官网（SEO 静态站，内容驱动：改 `content/site.json` 即上线） | 原生 HTML/CSS/JS + 自研微模板构建脚本 | [CloudBase](https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.tcloudbaseapp.com/9e3840e6-7054-452d-b9f5-5462917056e2/) · [Qoder Sites](https://xinglonggou-it8h6ik8us5.qoder.website) |
-| `dashboard/` | 数字工作台（农户/入库员/消费者/审计员/管理后台五角色） | Vue 3 + vue-router(hash) + Vite + 腾讯云 CloudBase | [CloudBase `/app/`](https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.tcloudbaseapp.com/app/) |
+| `web/` | 官网（SEO 静态站，内容驱动：改 `content/site.json` 即上线） | 原生 HTML/CSS/JS + 自研微模板构建脚本 | [CloudBase](https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/) · [Qoder Sites](https://xinglonggou-it8h6ik8us5.qoder.website) |
+| `dashboard/` | 数字工作台（农户/入库员/消费者/审计员/管理后台五角色） | Vue 3 + vue-router(hash) + Vite + 腾讯云 CloudBase | [CloudBase `/app/`](https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/app/) |
 
 ## 业务闭环
 
@@ -45,11 +45,11 @@ npm run check        # 快照/颜色/图标/对比度门禁 + 单元测试 + 两
 | 官网 | `powershell -ExecutionPolicy Bypass -File web/deploy.ps1` |
 | 工作台 | `powershell -ExecutionPolicy Bypass -File dashboard/deploy.ps1` |
 
-两个子项目部署在同一 CloudBase 环境（`bigfish-2026-d4gixfnab6e09d0f2`）；前置依赖与故障排查见 [docs/wiki/04-部署与环境.md](docs/wiki/04-部署与环境.md)。
+两个子项目部署在同一 CloudBase 环境（`hushed-lark-d0g1cfkyfceac8151`）；前置依赖与故障排查见 [docs/wiki/04-部署与环境.md](docs/wiki/04-部署与环境.md)。
 
 ## 设计预演（非生产）
 
-[`rehearsal/live-console/`](rehearsal/live-console/README.md) 以一件货物为主线，演示「提交 → AI 审核 → 自动入库上架 → 消费者下单 → AI 派单 → 审计留痕」的货物流转，并加入世界地图、货物自检与异常改道，验证角色边界、AI 审核、PostgreSQL 事件队列与 CloudBase 部署：[在线控制台](https://bigfish-2026-d4gixfnab6e09d0f2-1253692163.tcloudbaseapp.com/live/)。固定演示身份，未接登录，不代表生产系统。
+[`rehearsal/live-console/`](rehearsal/live-console/README.md) 以一件货物为主线，演示「提交 → AI 审核 → 自动入库上架 → 消费者下单 → AI 派单 → 审计留痕」的货物流转，并加入世界地图、货物自检与异常改道，验证角色边界、AI 审核、PostgreSQL 事件队列与 CloudBase 部署：[在线控制台](https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/live/)。固定演示身份，未接登录，不代表生产系统。
 
 ## 文档导航
 

@@ -9,8 +9,8 @@
  * 5. 本地演示身份进入对应分区，越权分区被拦截；
  * 6. 退出登录清除登录态，受保护路由不再放行。
  *
- * 边界：真实短信验证码登录依赖 CloudBase 环境（当前 INVALID_ENV），
- * 本脚本不发送短信、不点击真实登录，只验证前端表单、守卫与本地演示登录态。
+ * 边界：真实短信验证码登录依赖已部署并开启短信身份的 CloudBase 环境；
+ * 新环境 hushed-lark 尚未部署，本脚本不发送短信、不点击真实登录，只验证前端表单、守卫与本地演示登录态。
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
