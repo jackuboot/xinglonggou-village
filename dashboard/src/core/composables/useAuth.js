@@ -14,7 +14,14 @@ const LOCAL_MODE =
   import.meta.env.DEV &&
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('local') === '1'
-const LOCAL_ROLES = ['farmer', 'keeper', 'consumer', 'auditor', 'admin']
+const LOCAL_USERS = {
+  'dev-local': { uid: 'dev-local', name: '本地农户', villageId: 'village-xinglonggou', roles: ['farmer', 'keeper', 'consumer', 'auditor', 'admin'] },
+  'dev-other': { uid: 'dev-other', name: '邻村农户', villageId: 'village-other', roles: ['farmer', 'keeper'] },
+  'dev-farmer': { uid: 'dev-farmer', name: '本地农户（仅农户）', villageId: 'village-xinglonggou', roles: ['farmer'] },
+  'dev-keeper': { uid: 'dev-keeper', name: '邻村入库员', villageId: 'village-other', roles: ['keeper'] },
+  'dev-consumer': { uid: 'dev-consumer', name: '本地消费者', villageId: 'village-city', roles: ['consumer'] },
+  'dev-auditor': { uid: 'dev-auditor', name: '县审计员', villageId: 'village-county', roles: ['auditor'] },
+}
 
 const state = reactive({
   ready: false,       // SDK 登录态是否已恢复（路由守卫等待此标记）
@@ -109,8 +116,10 @@ function applyLoginState(payload) {
 if (LOCAL_MODE) {
   state.ready = true
   state.loggedIn = true
-  state.user = { uid: 'dev-local', name: '本地农户', villageId: 'village-xinglonggou', phoneNumber: '13800000000' }
-  state.roles = LOCAL_ROLES
+  const localUid = new URLSearchParams(window.location.search).get('uid') || 'dev-local'
+  const localUser = LOCAL_USERS[localUid] || LOCAL_USERS['dev-local']
+  state.user = { ...localUser, phoneNumber: '13800000000' }
+  state.roles = localUser.roles
   state.rolesLoaded = true
 } else if (auth) {
   try {
