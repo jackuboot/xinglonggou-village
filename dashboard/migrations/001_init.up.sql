@@ -13,15 +13,18 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS public.villages (
   id          text PRIMARY KEY,
   name        text NOT NULL,
+  sort_order  integer NOT NULL DEFAULT 100,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 
-INSERT INTO public.villages (id, name) VALUES
-  ('village-xinglonggou', '兴隆沟村'),
-  ('village-other', '邻村'),
-  ('village-city', '城市'),
-  ('village-county', '县审计')
-ON CONFLICT (id) DO NOTHING;
+ALTER TABLE public.villages ADD COLUMN IF NOT EXISTS sort_order integer NOT NULL DEFAULT 100;
+
+INSERT INTO public.villages (id, name, sort_order) VALUES
+  ('village-xinglonggou', '兴隆沟村', 10),
+  ('village-other', '邻村', 20),
+  ('village-city', '城市', 30),
+  ('village-county', '县审计', 40)
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order;
 
 -- 角色表由 roles-admin 云函数维护；这里补村属列，供跨村校验使用。
 CREATE TABLE IF NOT EXISTS public.user_roles (

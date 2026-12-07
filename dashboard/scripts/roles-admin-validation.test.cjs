@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { GRANTABLE_ROLES, VILLAGE_IDS, toGrantableRoles, toVillageId } = require('../cloudfunctions/roles-admin/validation')
+const { GRANTABLE_ROLES, toGrantableRoles, toVillageId } = require('../cloudfunctions/roles-admin/validation')
 
 test('角色过滤：只保留可授权角色并按固定顺序', () => {
   assert.deepEqual(toGrantableRoles(['admin', 'consumer', 'farmer', 'unknown', 'keeper']), ['farmer', 'keeper', 'admin'])
@@ -9,10 +9,10 @@ test('角色过滤：只保留可授权角色并按固定顺序', () => {
   assert.equal(GRANTABLE_ROLES.includes('consumer'), false)
 })
 
-test('村属解析：四个合法 ID 均接受', () => {
-  for (const id of VILLAGE_IDS) {
-    assert.deepEqual(toVillageId(id), { ok: true, value: id })
-  }
+test('村属解析：接受合法格式并去空格', () => {
+  assert.deepEqual(toVillageId('village-xinglonggou'), { ok: true, value: 'village-xinglonggou' })
+  assert.deepEqual(toVillageId('  village-other  '), { ok: true, value: 'village-other' })
+  assert.deepEqual(toVillageId('village-123'), { ok: true, value: 'village-123' })
 })
 
 test('村属解析：空值表示未提供', () => {
@@ -21,10 +21,11 @@ test('村属解析：空值表示未提供', () => {
   assert.deepEqual(toVillageId(null), { ok: true, value: '' })
 })
 
-test('村属解析：去空格并拒绝未知 ID', () => {
-  assert.deepEqual(toVillageId('  village-other  '), { ok: true, value: 'village-other' })
-  const bad = toVillageId('village-unknown')
-  assert.equal(bad.ok, false)
-  assert.equal(bad.value, '')
-  assert.match(bad.error, /村庄/)
+test('村属解析：拒绝非法格式', () => {
+  for (const bad of ['x', 'village_unknown', 'Bad ID!', '村庄一']) {
+    const result = toVillageId(bad)
+    assert.equal(result.ok, false, bad)
+    assert.equal(result.value, '')
+    assert.match(result.error, /格式/)
+  }
 })

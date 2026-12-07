@@ -8,6 +8,7 @@
  * - 身份只信云函数上下文的 TCB_UUID（客户端传参一律不可信）
  *
  * actions:
+ *  - villages: 返回村庄字典（数据库唯一来源，登录前可读）
  *  - me       : 返回调用者本人的授权（前端唯一读取通道，无需管理员身份）
  *  - status   : 系统状态（total / hasAdmin / isAdmin / firstRun / hasUid）
  *  - bootstrap: 生成首位超级管理员——仅部署端（CLI 无用户上下文）调用：
@@ -130,6 +131,30 @@ function isAdminDoc(doc) {
   return !!(doc && Array.isArray(doc.roles) && doc.roles.includes('admin'))
 }
 
+/** 读取村庄字典（数据库为唯一来源，前端授权页直接用这份数据） */
+async function readVillages() {
+  try {
+    const res = await runSql(`SELECT id, name FROM public.villages ORDER BY sort_order, id`)
+    return parseRows(res).map(([id, name]) => ({ id, name: name || id }))
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+    if (/does not exist|42P01|不存在/i.test(msg)) return []
+    throw e
+  }
+}
+
+/** 村庄是否存在；表未初始化或查询失败时按 false 处理，不放大权限 */
+async function villageExists(id) {
+  try {
+    const res = await runSql(`SELECT id FROM public.villages WHERE id = ${esc(id)} LIMIT 1`)
+    return parseRows(res).length > 0
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+    if (/does not exist|42P01|不存在/i.test(msg)) return false
+    throw e
+  }
+}
+
 async function handle(event = {}, context = {}) {
   const action = String(event.action || 'status')
 
@@ -152,6 +177,11 @@ async function handle(event = {}, context = {}) {
       name: doc ? doc.name : '',
       villageId: doc ? doc.villageId : '',
     })
+  }
+
+  // ---------- villages：村庄字典（登录前也可读，无敏感数据） ----------
+  if (action === 'villages') {
+    return ok({ villages: await readVillages() })
   }
 
   // ---------- status：系统状态（无需权限，供界面展示） ----------
@@ -250,6 +280,9 @@ async function handle(event = {}, context = {}) {
     const villageId = village.value || (existing ? existing.villageId : '')
     if (!villageId && roles.some((role) => role !== 'admin')) {
       return fail(400, '请选择所属村庄')
+    }
+    if (village.value && !(await villageExists(village.value))) {
+      return fail(400, '村庄不存在，请先执行数据库迁移或检查村庄字典')
     }
 
     await ensureTable()

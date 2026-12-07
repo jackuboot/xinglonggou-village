@@ -3,13 +3,13 @@
  * 账号页：身份、用户 UID、切换身份与退出；不承载管理授权入口。
  * 版式与角色首页同一套区块语言；账号与复制逻辑不变。
  */
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/core/components/Icon.vue'
 import { useAuth } from '@/core/composables/useAuth'
 import { useToast } from '@/core/composables/useToast'
 import { ROLES, availableWorkspaces } from '@/core/roles'
-import { villageName } from '@/core/villages'
+import { villageName, loadVillages } from '@/core/villages'
 import { BRAND, SITE_URL } from '@/core/config'
 
 const route = useRoute()
@@ -56,6 +56,8 @@ async function onLogout() {
     loggingOut.value = false
   }
 }
+
+onMounted(loadVillages)
 </script>
 
 <template>

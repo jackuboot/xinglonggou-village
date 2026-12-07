@@ -265,7 +265,9 @@ async function main() {
     await cdp.waitForText('审计日志')
     results.push('本地身份进入对应分区，消费者越权访问入库台被拦截')
 
-    // 6. 退出登录清除登录态，受保护路由不再放行
+    // 6. 本地账号页从村庄字典显示村属；退出登录清除登录态
+    await cdp.navigate(`${APP}/?local=1&uid=dev-consumer#/consumer/account`)
+    await cdp.waitForText('所属村庄：城市')
     await cdp.navigate(`${APP}/?local=1&uid=dev-local#/select`)
     await cdp.waitForText('退出登录')
     await cdp.clickText('退出登录')
@@ -277,7 +279,7 @@ async function main() {
     const guarded = await cdp.text()
     assert(guarded.includes('登录工作台'), 'protected route should stay on login after logout')
     assert(!guarded.includes('我的农产'), 'protected business content must not render after logout')
-    results.push('退出登录后受保护路由不再放行')
+    results.push('本地账号页显示村属；退出登录后受保护路由不再放行')
 
     console.log('browser login E2E passed:')
     results.forEach((item, index) => console.log(`  ${index + 1}. ${item}`))

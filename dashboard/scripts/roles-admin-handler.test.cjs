@@ -7,6 +7,7 @@ const assert = require('node:assert/strict')
 const Module = require('node:module')
 
 let users = []
+let villages = []
 let calls = []
 const originalLoad = Module._load
 
@@ -21,7 +22,15 @@ Module._load = function load(request, parent, isMain) {
           call: async ({ Param }) => {
             const sql = String((Param && Param.Sql) || '')
             calls.push(sql)
-            if (/^\s*SELECT/i.test(sql)) {
+            if (/FROM public\.villages/i.test(sql)) {
+              if (/WHERE id\s*=/i.test(sql)) {
+                const match = sql.match(/WHERE id\s*=\s*'([^']+)'/)
+                const id = match ? match[1] : ''
+                return { Rows: villages.some((v) => v.id === id) ? [JSON.stringify([id])] : [] }
+              }
+              return { Rows: villages.map((v) => JSON.stringify([v.id, v.name])) }
+            }
+            if (/FROM public\.user_roles/i.test(sql)) {
               return {
                 Rows: users.map((u) => JSON.stringify([
                   u.uid,
@@ -52,8 +61,14 @@ const ADMIN = {
   updatedAt: '2026-12-07T12:00:00',
 }
 
-function reset(extra = []) {
+function reset(extra = [], villageList = null) {
   users = [ADMIN, ...extra]
+  villages = villageList || [
+    { id: 'village-xinglonggou', name: '兴隆沟村' },
+    { id: 'village-other', name: '邻村' },
+    { id: 'village-city', name: '城市' },
+    { id: 'village-county', name: '县审计' },
+  ]
   calls = []
 }
 
@@ -77,6 +92,14 @@ test('list 返回每条记录的村属', async () => {
   assert.equal(keeper.villageId, 'village-other')
 })
 
+test('villages 返回数据库村庄字典', async () => {
+  reset()
+  const res = await main({ action: 'villages' }, {})
+  assert.equal(res.ok, true)
+  assert.equal(res.data.villages.length, 4)
+  assert.deepEqual(res.data.villages[0], { id: 'village-xinglonggou', name: '兴隆沟村' })
+})
+
 test('grant 拒绝未知村庄', async () => {
   reset()
   const res = await main({
@@ -88,6 +111,20 @@ test('grant 拒绝未知村庄', async () => {
   assert.equal(res.ok, false)
   assert.equal(res.code, 400)
   assert.match(res.message, /村庄/)
+  assert.equal(calls.some((sql) => /INSERT INTO public\.user_roles/i.test(sql)), false)
+})
+
+test('grant 拒绝非法村庄格式', async () => {
+  reset()
+  const res = await main({
+    action: 'grant',
+    uid: 'user-123456',
+    roles: ['farmer'],
+    villageId: 'Bad ID!',
+  }, ctx('admin-1'))
+  assert.equal(res.ok, false)
+  assert.equal(res.code, 400)
+  assert.match(res.message, /格式/)
   assert.equal(calls.some((sql) => /INSERT INTO public\.user_roles/i.test(sql)), false)
 })
 

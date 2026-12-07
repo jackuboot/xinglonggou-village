@@ -10,7 +10,7 @@ import Icon from '@/core/components/Icon.vue'
 import { useAuth } from '@/core/composables/useAuth'
 import { useToast } from '@/core/composables/useToast'
 import { ADMIN_ROLE, ROLES } from '@/core/roles'
-import { VILLAGES, villageName } from '@/core/villages'
+import { loadVillages, villageStore, villageName } from '@/core/villages'
 import { fetchUserList, grantUserRoles, revokeUser } from '../api'
 
 const { state, uidOf } = useAuth()
@@ -128,7 +128,10 @@ async function onRevoke(u) {
   }
 }
 
-onMounted(loadList)
+onMounted(() => {
+  loadList()
+  loadVillages()
+})
 </script>
 
 <template>
@@ -156,7 +159,7 @@ onMounted(loadList)
           <label class="field-label" for="grant-village">所属村庄</label>
           <select id="grant-village" v-model="form.villageId" :disabled="submitting" aria-describedby="grant-village-help">
             <option value="">不指定（仅管理员）</option>
-            <option v-for="v in VILLAGES" :key="v.id" :value="v.id">{{ v.name }}</option>
+            <option v-for="v in villageStore.items" :key="v.id" :value="v.id">{{ v.name }}</option>
           </select>
           <p id="grant-village-help" class="field-help">农户、入库员、审计员必须有村属；管理员可不指定。</p>
         </div>
