@@ -88,8 +88,11 @@ class Cdp {
   }
 
   async navigate(url) {
-    await this.send('Page.navigate', { url })
-    await new Promise((resolve) => setTimeout(resolve, 1200))
+    const [base, hash] = url.split('#')
+    const separator = base.includes('?') ? '&' : '?'
+    const next = `${base}${separator}t=${Date.now()}${hash ? `#${hash}` : ''}`
+    await this.send('Page.navigate', { url: next })
+    await new Promise((resolve) => setTimeout(resolve, 1500))
   }
 
   async text() {

@@ -13,7 +13,8 @@
     "test:design": "node --test ../scripts/design-system.test.cjs",
     "smoke:local-api": "node scripts/smoke-local-api.mjs",
     "e2e:cross-village": "node scripts/e2e-cross-village.mjs",
-    "e2e:browser-auth": "node scripts/e2e-browser-auth.mjs"
+    "e2e:browser-auth": "node scripts/e2e-browser-auth.mjs",
+    "e2e:browser-concurrency": "node scripts/e2e-browser-concurrency.mjs"
   },
   "dependencies": {
     "@cloudbase/js-sdk": "^3.10.2",

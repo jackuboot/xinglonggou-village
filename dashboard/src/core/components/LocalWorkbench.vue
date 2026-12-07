@@ -37,6 +37,7 @@ const rejectReason = ref('资料不齐，请补充')
 const prices = reactive({})
 const stocks = reactive({})
 const orderQty = reactive({})
+const actionKeys = new Map()
 
 const uid = computed(() => (authState.user && authState.user.uid) || 'dev-local')
 const villageId = computed(() => (authState.user && authState.user.villageId) || '')
@@ -95,11 +96,23 @@ async function load() {
   }
 }
 
-async function run(action, payload, message) {
+function keyFor(name, id = '') {
+  const cacheKey = `${name}:${id}`
+  const current = Date.now()
+  const previous = actionKeys.get(cacheKey)
+  if (previous && current - previous.at < 3000) return previous.key
+  const key = typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `key-${current}-${Math.random().toString(16).slice(2)}`
+  actionKeys.set(cacheKey, { key, at: current })
+  return key
+}
+
+async function run(action, payload, message, idempotencyKey) {
   busy.value = true
   error.value = ''
   try {
-    await localAction(action, payload)
+    await localAction(action, idempotencyKey ? { ...payload, idempotencyKey } : payload)
     await load()
     toast(message)
   } catch (e) {
@@ -125,7 +138,8 @@ function submitGoods() {
       farmerUid: uid.value,
       farmerName: (authState.user && authState.user.name) || '本地农户',
     },
-    `${typeLabel.value}已提交，等待入库员审核`
+    `${typeLabel.value}已提交，等待入库员审核`,
+    keyFor('farmer.submit', `${goodsType.value}:${form.name}:${form.quantityKg}:${form.harvestDate}`)
   ).then(() => {
     form.name = ''
     form.quantityKg = 1
@@ -136,7 +150,8 @@ function review(item, decision) {
   return run(
     'keeper.review',
     { id: item.id, decision, reason: rejectReason.value },
-    decision === 'approve' ? '已通过审核' : '已驳回并记录原因'
+    decision === 'approve' ? '已通过审核' : '已驳回并记录原因',
+    keyFor('keeper.review', `${item.id}:${decision}`)
   )
 }
 
@@ -148,7 +163,8 @@ function createBatch(item) {
       pricePerKg: Number(prices[item.id]),
       stockKg: Number(stocks[item.id]),
     },
-    '批次已创建并上架'
+    '批次已创建并上架',
+    keyFor('keeper.batch', item.id)
   )
 }
 
@@ -161,7 +177,8 @@ function order(item) {
       consumerUid: uid.value,
       consumerName: (authState.user && authState.user.name) || '本地消费者',
     },
-    '下单成功'
+    '下单成功',
+    keyFor('consumer.order', item.id)
   )
 }
 

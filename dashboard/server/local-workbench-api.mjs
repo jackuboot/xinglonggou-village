@@ -70,6 +70,7 @@ function seed() {
     ],
     batches: [],
     orders: [],
+    idempotency: {},
     audit: [
       { id: 'A-1001', type: 'goods.submitted', actor: '农户', targetId: 'G-1001', detail: '大白菜 120kg 提交审核', createdAt },
       { id: 'A-1002', type: 'goods.submitted', actor: '邻村农户', targetId: 'G-1002', detail: '土豆 80kg 提交审核', createdAt },
@@ -86,6 +87,10 @@ function load() {
   try {
     const state = JSON.parse(readFileSync(DATA_FILE, 'utf8'))
     let changed = false
+    if (!state.idempotency) {
+      state.idempotency = {}
+      changed = true
+    }
     for (const item of state.goods || []) {
       if (!item.villageId) {
         item.villageId = 'village-xinglonggou'
@@ -141,7 +146,7 @@ function actorOf(req) {
   return actor
 }
 
-function act(action, payload = {}, actor) {
+function dispatchAction(action, payload = {}, actor) {
   actor = actor || USERS['dev-local']
   if (action === 'reset') {
     state = seed()
@@ -265,6 +270,23 @@ function act(action, payload = {}, actor) {
     return { ok: true, data: order }
   }
   throw new HttpError(404, 'ACTION_NOT_FOUND', `未知动作：${action}`)
+}
+
+const WRITE_ACTIONS = new Set(['farmer.submit', 'farmer.resubmit', 'keeper.review', 'keeper.batch', 'consumer.order'])
+
+function act(action, payload = {}, actor) {
+  actor = actor || USERS['dev-local']
+  const key = String(payload.idempotencyKey || '')
+  const cacheKey = key ? `${action}:${actor.uid}:${key}` : ''
+  if (WRITE_ACTIONS.has(action) && cacheKey && state.idempotency[cacheKey]) {
+    return state.idempotency[cacheKey]
+  }
+  const result = dispatchAction(action, payload, actor)
+  if (WRITE_ACTIONS.has(action) && cacheKey) {
+    state.idempotency[cacheKey] = result
+    save()
+  }
+  return result
 }
 
 function readBody(req) {
