@@ -11,9 +11,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createWorkbench, USERS } from './workbench-core.mjs'
+import { createJsonRepository, createMemoryRepository } from './workbench-repository.mjs'
 
 const FARMER = USERS['dev-local']
 const CONSUMER = USERS['dev-consumer']
+
+function makeWorkbench() {
+  return createWorkbench({ repository: createMemoryRepository() })
+}
 
 function approveAndBatch(wb, stockKg, actor = FARMER) {
   wb.act('keeper.review', { id: 'G-1001', decision: 'approve' }, actor)
@@ -25,7 +30,7 @@ function orderPayload(batchId, key, quantityKg = 1) {
 }
 
 test('同一幂等键重复提交只生成一条货物与一条审计', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const payload = {
     type: 'produce',
     name: 'E2E黄瓜',
@@ -44,7 +49,7 @@ test('同一幂等键重复提交只生成一条货物与一条审计', () => {
 })
 
 test('同一幂等键复用于不同动作时互不影响', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   wb.act('keeper.review', { id: 'G-1001', decision: 'approve', idempotencyKey: 'shared' }, FARMER)
   wb.act('keeper.batch', { id: 'G-1001', pricePerKg: 3.6, stockKg: 3, idempotencyKey: 'shared' }, FARMER)
 
@@ -52,7 +57,7 @@ test('同一幂等键复用于不同动作时互不影响', () => {
 })
 
 test('同一幂等键在不同身份下各自生效', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const batch = approveAndBatch(wb, 5)
 
   wb.act('consumer.order', orderPayload(batch.id, 'same-key'), CONSUMER)
@@ -64,7 +69,7 @@ test('同一幂等键在不同身份下各自生效', () => {
 })
 
 test('不带幂等键时重复提交会重复写入', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const payload = { type: 'produce', name: '无键黄瓜', quantityKg: 2, harvestDate: '2026-12-07' }
 
   wb.act('farmer.submit', payload, FARMER)
@@ -74,7 +79,7 @@ test('不带幂等键时重复提交会重复写入', () => {
 })
 
 test('不同幂等键批量抢库存：成功数不超过库存且不为负', async () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const batch = approveAndBatch(wb, 5)
 
   const outcomes = await Promise.all(
@@ -97,7 +102,7 @@ test('不同幂等键批量抢库存：成功数不超过库存且不为负', as
 })
 
 test('同一幂等键批量重复下单只扣一次库存', async () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const batch = approveAndBatch(wb, 1)
 
   const outcomes = await Promise.all(
@@ -115,7 +120,7 @@ test('同一幂等键批量重复下单只扣一次库存', async () => {
 })
 
 test('重复审核同一键只写一次通过审计', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const payload = { id: 'G-1001', decision: 'approve', idempotencyKey: 'review-once' }
 
   const first = wb.act('keeper.review', payload, FARMER)
@@ -127,7 +132,7 @@ test('重复审核同一键只写一次通过审计', () => {
 })
 
 test('重复上架同一键只创建一个批次', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   wb.act('keeper.review', { id: 'G-1001', decision: 'approve' }, FARMER)
   const payload = { id: 'G-1001', pricePerKg: 3.6, stockKg: 5, idempotencyKey: 'batch-once' }
 
@@ -140,7 +145,7 @@ test('重复上架同一键只创建一个批次', () => {
 })
 
 test('同一键不同负载返回首次结果，不覆盖已写入数据', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const first = wb.act('farmer.submit', { name: '首次黄瓜', quantityKg: 1, idempotencyKey: 'payload-scope' }, FARMER)
   const second = wb.act('farmer.submit', { name: '第二次黄瓜', quantityKg: 9, idempotencyKey: 'payload-scope' }, FARMER)
 
@@ -150,7 +155,7 @@ test('同一键不同负载返回首次结果，不覆盖已写入数据', () =>
 })
 
 test('幂等缓存保存结果快照，不被后续状态变更污染', () => {
-  const wb = createWorkbench()
+  const wb = makeWorkbench()
   const submitted = wb.act('farmer.submit', { name: '快照黄瓜', quantityKg: 3, idempotencyKey: 'snapshot' }, FARMER)
   wb.act('keeper.review', { id: submitted.data.id, decision: 'approve' }, FARMER)
 
@@ -174,7 +179,7 @@ test('旧数据文件序号过低时自动抬升，避免新 ID 撞车', () => {
       audit: [{ id: 'A-1001', type: 'goods.submitted', targetId: 'G-1001' }],
     }), 'utf8')
 
-    const wb = createWorkbench({ dataFile })
+    const wb = createWorkbench({ repository: createJsonRepository({ dataFile }) })
     const created = wb.act('farmer.submit', { name: '迁移黄瓜', quantityKg: 1 }, FARMER)
 
     assert.equal(created.data.id, 'G-1003')
@@ -190,10 +195,10 @@ test('幂等缓存跨实例恢复（持久化文件）', () => {
   const dataFile = join(dir, 'data.json')
   try {
     const payload = { name: '持久化黄瓜', quantityKg: 4, idempotencyKey: 'persist-key' }
-    const firstWorkbench = createWorkbench({ dataFile })
+    const firstWorkbench = createWorkbench({ repository: createJsonRepository({ dataFile }) })
     const first = firstWorkbench.act('farmer.submit', payload, FARMER)
 
-    const secondWorkbench = createWorkbench({ dataFile })
+    const secondWorkbench = createWorkbench({ repository: createJsonRepository({ dataFile }) })
     const replay = secondWorkbench.act('farmer.submit', payload, FARMER)
 
     assert.equal(replay.data.id, first.data.id)

@@ -1,13 +1,17 @@
 /**
- * 本地工作台 HTTP 适配层：Vite dev 中间件 + JSON 持久化文件。
- * 业务规则与幂等全部在 workbench-core.mjs，本文件只负责取身份、解析请求、回包。
+ * 本地工作台 HTTP 适配层：Vite dev 中间件 + JSON 仓储。
+ * 业务规则在 workbench-core.mjs，持久化/事务/幂等缓存在 workbench-repository.mjs；
+ * 本文件只负责取身份、解析请求、回包。
  */
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createWorkbench, HttpError, USERS } from './workbench-core.mjs'
+import { createJsonRepository } from './workbench-repository.mjs'
 
 const root = dirname(fileURLToPath(import.meta.url))
-const workbench = createWorkbench({ dataFile: join(root, 'data.json') })
+const workbench = createWorkbench({
+  repository: createJsonRepository({ dataFile: join(root, 'data.json') }),
+})
 
 /** 本地演示身份从请求头读取；生产环境身份只从 TCB_UUID 读取。 */
 function actorOf(req) {
