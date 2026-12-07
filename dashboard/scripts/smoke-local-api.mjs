@@ -22,9 +22,9 @@ function assert(condition, message) {
 await call('/state')
 await action('reset')
 let state = await call('/state')
-assert(state.goods.length === 1, 'seed should contain one submitted good')
+assert(state.goods.length === 2, 'seed should contain two submitted goods')
 
-const good = state.goods[0]
+const good = state.goods.find((item) => item.id === 'G-1001') || state.goods[0]
 await action('keeper.review', { id: good.id, decision: 'approve' })
 state = await call('/state')
 assert(state.goods[0].status === 'approved', 'review should approve')

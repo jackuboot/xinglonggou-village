@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "check:design": "node ../scripts/check-design.cjs",
     "test:design": "node --test ../scripts/design-system.test.cjs",
-    "smoke:local-api": "node scripts/smoke-local-api.mjs"
+    "smoke:local-api": "node scripts/smoke-local-api.mjs",
+    "e2e:cross-village": "node scripts/e2e-cross-village.mjs"
   },
   "dependencies": {
     "@cloudbase/js-sdk": "^3.10.2",

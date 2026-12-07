@@ -109,7 +109,7 @@ function applyLoginState(payload) {
 if (LOCAL_MODE) {
   state.ready = true
   state.loggedIn = true
-  state.user = { uid: 'dev-local', name: '本地演示用户', phoneNumber: '13800000000' }
+  state.user = { uid: 'dev-local', name: '本地农户', villageId: 'village-xinglonggou', phoneNumber: '13800000000' }
   state.roles = LOCAL_ROLES
   state.rolesLoaded = true
 } else if (auth) {

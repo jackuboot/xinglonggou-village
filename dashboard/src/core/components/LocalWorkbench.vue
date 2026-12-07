@@ -39,11 +39,13 @@ const stocks = reactive({})
 const orderQty = reactive({})
 
 const uid = computed(() => (authState.user && authState.user.uid) || 'dev-local')
+const villageId = computed(() => (authState.user && authState.user.villageId) || '')
 const goods = computed(() => (state.value && state.value.goods) || [])
-const myGoods = computed(() => goods.value.filter((item) => item.type === goodsType.value))
-const submittedGoods = computed(() => goods.value.filter((item) => item.status === 'submitted'))
-const approvedGoods = computed(() => goods.value.filter((item) => item.status === 'approved'))
+const myGoods = computed(() => goods.value.filter((item) => item.type === goodsType.value && (!villageId.value || item.villageId === villageId.value)))
+const submittedGoods = computed(() => goods.value.filter((item) => item.status === 'submitted' && (!villageId.value || item.villageId === villageId.value)))
+const approvedGoods = computed(() => goods.value.filter((item) => item.status === 'approved' && (!villageId.value || item.villageId === villageId.value)))
 const batches = computed(() => (state.value && state.value.batches) || [])
+const villageBatches = computed(() => batches.value.filter((item) => !villageId.value || item.villageId === villageId.value))
 const availableBatches = computed(() => batches.value.filter((item) => item.status === 'available'))
 const orders = computed(() => (state.value && state.value.orders) || [])
 const audit = computed(() => (state.value && state.value.audit) || [])
@@ -255,9 +257,9 @@ onMounted(load)
         </div>
 
         <h2 class="section-label wb-gap">已上架批次</h2>
-        <div v-if="batches.length === 0" class="wb-empty">还没有批次。</div>
+        <div v-if="villageBatches.length === 0" class="wb-empty">还没有批次。</div>
         <div v-else class="wb-list">
-          <article v-for="item in batches" :key="item.id" class="wb-card">
+          <article v-for="item in villageBatches" :key="item.id" class="wb-card">
             <div class="wb-card-main">
               <strong>{{ item.productName }}</strong>
               <span class="wb-tag" :class="statusClass[item.status]">{{ statusText[item.status] }}</span>
