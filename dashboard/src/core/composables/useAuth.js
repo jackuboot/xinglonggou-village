@@ -6,7 +6,7 @@
  */
 import { reactive } from 'vue'
 import { auth, initError } from '../cloudbase'
-import { getGrantedRoles } from '../db'
+import { getMyAuth } from '../db'
 import { effectiveRoles } from '../roles'
 
 /** 本地生产闭环演示：仅在 dev + ?local=1 时启用，不进入生产构建行为。 */
@@ -53,8 +53,16 @@ function uidOf(u) {
  */
 async function loadRoles() {
   try {
-    const granted = await getGrantedRoles()
-    state.roles = effectiveRoles(granted)
+    const auth = await getMyAuth()
+    state.roles = effectiveRoles(auth.roles)
+    // 村属与备注名来自 user_roles；用于跨村隔离与展示，不改变 SDK 用户对象本身
+    if (state.user) {
+      state.user = {
+        ...state.user,
+        villageId: auth.villageId || '',
+        ...(auth.name ? { name: auth.name } : {}),
+      }
+    }
   } catch (e) {
     state.roles = effectiveRoles([]) // 兜底最低权限：仅消费者
   } finally {

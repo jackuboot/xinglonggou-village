@@ -9,6 +9,7 @@ import Icon from '@/core/components/Icon.vue'
 import { useAuth } from '@/core/composables/useAuth'
 import { useToast } from '@/core/composables/useToast'
 import { ROLES, availableWorkspaces } from '@/core/roles'
+import { villageName } from '@/core/villages'
 import { BRAND, SITE_URL } from '@/core/config'
 
 const route = useRoute()
@@ -21,6 +22,7 @@ const role = computed(() => ROLES[route.path.split('/')[1]] || null)
 const displayPhone = maskPhone(phoneOf(state.user)) || '已登录'
 const uid = computed(() => uidOf(state.user))
 const myRoles = computed(() => state.roles.map(id => ROLES[id]).filter(Boolean))
+const myVillage = computed(() => villageName(state.user && state.user.villageId) || '未指定')
 const workspaces = computed(() => availableWorkspaces(state.roles))
 const loggingOut = ref(false)
 
@@ -73,6 +75,7 @@ async function onLogout() {
           <Icon :name="r.icon" :size="16" />{{ r.name }}
         </li>
       </ul>
+      <p class="section-note">所属村庄：{{ myVillage }}</p>
     </section>
 
     <section class="page-section" aria-labelledby="uid-heading">

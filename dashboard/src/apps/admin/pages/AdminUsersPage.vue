@@ -10,6 +10,7 @@ import Icon from '@/core/components/Icon.vue'
 import { useAuth } from '@/core/composables/useAuth'
 import { useToast } from '@/core/composables/useToast'
 import { ADMIN_ROLE, ROLES } from '@/core/roles'
+import { VILLAGES, villageName } from '@/core/villages'
 import { fetchUserList, grantUserRoles, revokeUser } from '../api'
 
 const { state, uidOf } = useAuth()
@@ -29,11 +30,15 @@ const GRANTABLE = [
   { id: ADMIN_ROLE, name: '管理员', desc: '可授权他人（进入本页）' },
 ]
 
-const form = reactive({ uid: '', name: '', roles: [] })
+const form = reactive({ uid: '', name: '', roles: [], villageId: '' })
 
 function roleName(id) {
   if (id === ADMIN_ROLE) return '管理员'
   return ROLES[id] ? ROLES[id].name : id
+}
+
+function villageLabel(id) {
+  return villageName(id) || '未指定村庄'
 }
 
 function fmtTime(t) {
@@ -73,12 +78,14 @@ function resetForm() {
   form.uid = ''
   form.name = ''
   form.roles = []
+  form.villageId = ''
 }
 
 function editUser(u) {
   form.uid = u.uid
   form.name = u.name || ''
   form.roles = Array.isArray(u.roles) ? [...u.roles] : []
+  form.villageId = u.villageId || ''
   document.getElementById('grant-uid')?.focus({ preventScroll: true })
   window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
 }
@@ -87,13 +94,18 @@ async function onSave() {
   const uid = form.uid.trim()
   if (!uid) { toast('请填写对方的用户 UID'); return }
   if (!form.roles.length) { toast('请至少勾选一个身份'); return }
+  // 农户/入库员/审计员必须有村属，避免跨村范围为空
+  if (form.roles.some((role) => role !== ADMIN_ROLE) && !form.villageId) {
+    toast('请选择所属村庄')
+    return
+  }
   // 给自己授权时管理员身份必须保留（防呆：避免把自己锁在管理后台外）
   if (myUid.value && uid === myUid.value && !form.roles.includes(ADMIN_ROLE)) {
     toast('给自己授权时必须保留管理员身份'); return
   }
   submitting.value = true
   try {
-    await grantUserRoles(uid, form.roles, form.name.trim())
+    await grantUserRoles(uid, form.roles, form.name.trim(), form.villageId)
     toast('已保存授权，对方刷新后生效')
     resetForm()
     await loadList()
@@ -139,6 +151,14 @@ onMounted(loadList)
         <div class="field">
           <label class="field-label" for="grant-name">备注姓名（选填）</label>
           <input id="grant-name" v-model="form.name" type="text" placeholder="例如：张三" maxlength="40" autocomplete="off" :disabled="submitting" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="grant-village">所属村庄</label>
+          <select id="grant-village" v-model="form.villageId" :disabled="submitting" aria-describedby="grant-village-help">
+            <option value="">不指定（仅管理员）</option>
+            <option v-for="v in VILLAGES" :key="v.id" :value="v.id">{{ v.name }}</option>
+          </select>
+          <p id="grant-village-help" class="field-help">农户、入库员、审计员必须有村属；管理员可不指定。</p>
         </div>
         <fieldset class="field role-field" :disabled="submitting">
           <legend class="field-label">开通身份（可多选，至少一项）</legend>
@@ -190,6 +210,7 @@ onMounted(loadList)
               <span v-if="myUid && u.uid === myUid" class="tag me">当前账号</span>
             </div>
             <code class="u-uid">{{ u.uid }}</code>
+            <p class="u-village">所属村庄：{{ villageLabel(u.villageId) }}</p>
             <div class="u-roles">
               <span v-for="r in u.roles" :key="r" class="chip" :data-role="r">{{ roleName(r) }}</span>
             </div>
@@ -211,7 +232,7 @@ onMounted(loadList)
 .admin-users { max-width: 52rem; }
 
 .grant { margin-top: var(--space-4); }
-.field input { width: 100%; min-width: 0; min-height: var(--control-height); padding: var(--space-3); font-size: var(--text-base); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); transition: border-color var(--duration-fast) var(--ease-standard); }
+.field input, .field select { width: 100%; min-width: 0; min-height: var(--control-height); padding: var(--space-3); font-size: var(--text-base); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); transition: border-color var(--duration-fast) var(--ease-standard); }
 .field input::placeholder { color: var(--color-placeholder); }
 .role-field { border: 0; }
 .role-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-2); }
@@ -239,6 +260,7 @@ onMounted(loadList)
 .u-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: var(--text-base); }
 .tag.me { padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; color: var(--color-primary); background: var(--color-primary-soft); }
 .u-uid { display: inline-block; max-width: 100%; margin-top: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-xs); font-size: var(--text-xs); color: var(--color-text-muted); background: var(--color-surface-muted); overflow-wrap: anywhere; }
+.u-village { margin-top: var(--space-1); font-size: var(--text-xs); color: var(--color-text-muted); }
 .u-roles { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .chip { max-width: 100%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; color: var(--role-accent-ink); background: var(--role-accent-soft); }
 .u-ops { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-2); min-width: 0; max-width: 100%; }

@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "check:design": "node ../scripts/check-design.cjs",
     "test:design": "node --test ../scripts/design-system.test.cjs",
-    "test:server": "node --test server/workbench-core.test.mjs server/workbench-repository.test.mjs",
+    "test:server": "node --test server/workbench-core.test.mjs server/workbench-repository.test.mjs scripts/roles-admin-validation.test.cjs scripts/roles-admin-handler.test.cjs",
     "smoke:local-api": "node scripts/smoke-local-api.mjs",
     "e2e:cross-village": "node scripts/e2e-cross-village.mjs",
     "e2e:browser-auth": "node scripts/e2e-browser-auth.mjs",

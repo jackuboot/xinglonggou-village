@@ -21,9 +21,9 @@ export function fetchAdminStatus() {
   return invoke({ action: 'status' })
 }
 
-/** [admin] 授权/更新用户角色 { uid, roles, name } */
-export function grantUserRoles(uid, roles, name) {
-  return invoke({ action: 'grant', uid, roles, name })
+/** [admin] 授权/更新用户角色与村属 { uid, roles, name, villageId } */
+export function grantUserRoles(uid, roles, name, villageId) {
+  return invoke({ action: 'grant', uid, roles, name, villageId })
 }
 
 /** [admin] 撤销用户全部授权（删除记录，该用户退回默认消费者） */

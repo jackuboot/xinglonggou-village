@@ -6,17 +6,34 @@
  */
 import { callFunction } from './cloudbase'
 
+const EMPTY_AUTH = { uid: '', roles: [], name: '', villageId: '' }
+
 /**
- * 读取当前用户的授权角色列表。
- * - 无记录 / 数据库未开通 / 调用异常：返回 []（兜底最低权限，绝不放大权限）
- * @returns {Promise<string[]>}
+ * 读取当前用户的授权（角色 + 村属 + 备注名）。
+ * - 无记录 / 数据库未开通 / 调用异常：返回空授权（兜底最低权限，绝不放大权限）
+ * @returns {Promise<{uid: string, roles: string[], name: string, villageId: string}>}
  */
-export async function getGrantedRoles() {
+export async function getMyAuth() {
   try {
     const res = await callFunction('roles-admin', { action: 'me' })
     const data = res && res.ok ? res.data : null
-    return data && Array.isArray(data.roles) ? data.roles : []
+    if (!data) return { ...EMPTY_AUTH }
+    return {
+      uid: String(data.uid || ''),
+      roles: Array.isArray(data.roles) ? data.roles : [],
+      name: String(data.name || ''),
+      villageId: String(data.villageId || ''),
+    }
   } catch (e) {
-    return []
+    return { ...EMPTY_AUTH }
   }
+}
+
+/**
+ * 读取当前用户的授权角色列表（兼容旧调用）。
+ * @returns {Promise<string[]>}
+ */
+export async function getGrantedRoles() {
+  const auth = await getMyAuth()
+  return auth.roles
 }

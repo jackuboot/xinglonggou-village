@@ -13,16 +13,14 @@
  *  - bootstrap: 生成首位超级管理员——仅部署端（CLI 无用户上下文）调用：
  *               按手机号查询用户 UID 后授予 admin，且仅当系统尚无管理员时生效
  *  - list     : [admin] 列出全部授权记录
- *  - grant    : [admin] upsert 授权记录 { uid, roles, name }
+ *  - grant    : [admin] upsert 授权记录 { uid, roles, name, villageId }
  *  - revoke   : [admin] 删除授权记录 { uid }
  */
 const cloudbase = require('@cloudbase/node-sdk')
+const { toGrantableRoles, toVillageId } = require('./validation')
 
 const ENV_ID = process.env.SCF_NAMESPACE || ''
 const TABLE = 'user_roles'
-
-/** 可授权的角色标识（与前端 roles.js 保持一致；consumer 为默认角色无需授权） */
-const GRANTABLE_ROLES = ['farmer', 'keeper', 'auditor', 'admin']
 
 const ok = (data) => ({ ok: true, data })
 const fail = (code, message) => ({ ok: false, code, message })
@@ -78,41 +76,54 @@ function toRoles(v) {
   return []
 }
 
-/** 确保数据表存在（幂等；首次写入前调用） */
+/** 确保数据表存在（幂等；首次写入前调用；兼容早于迁移创建的旧表） */
 async function ensureTable() {
   await runSql(
     `CREATE TABLE IF NOT EXISTS public.${TABLE} (` +
       `uid text PRIMARY KEY, ` +
       `roles jsonb NOT NULL DEFAULT '[]'::jsonb, ` +
       `name text NOT NULL DEFAULT '', ` +
+      `village_id text, ` +
       `created_at timestamptz NOT NULL DEFAULT now(), ` +
       `updated_at timestamptz NOT NULL DEFAULT now())`
   )
+  await runSql(`ALTER TABLE public.${TABLE} ADD COLUMN IF NOT EXISTS village_id text`)
 }
 
 /**
  * 读取全量授权记录（按更新时间倒序）。
- * 表尚未创建（42P01）时按空处理——首次 status 调用发生在初始化之前。
+ * 表尚未创建（42P01）时按空处理；旧表缺少 village_id（42703）时先补列再重试。
  */
-async function readAll(limit = 200) {
-  let res
-  try {
-    res = await runSql(
-      `SELECT uid, roles, name, ` +
-        `to_char(updated_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at ` +
-        `FROM public.${TABLE} ORDER BY updated_at DESC LIMIT ${limit}`
-    )
-  } catch (e) {
-    const msg = String((e && e.message) || e)
-    if (/does not exist|42P01|不存在/i.test(msg)) return []
-    throw e
-  }
-  return parseRows(res).map(([uid, roles, name, updatedAt]) => ({
+function mapRows(res) {
+  return parseRows(res).map(([uid, roles, name, villageId, updatedAt]) => ({
     _id: uid,
     roles: toRoles(roles),
     name: name || '',
+    villageId: villageId || '',
     updatedAt: updatedAt || null,
   }))
+}
+
+function selectAll(limit) {
+  return runSql(
+    `SELECT uid, roles, name, village_id, ` +
+      `to_char(updated_at AT TIME ZONE 'Asia/Shanghai', 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at ` +
+      `FROM public.${TABLE} ORDER BY updated_at DESC LIMIT ${limit}`
+  )
+}
+
+async function readAll(limit = 200) {
+  try {
+    return mapRows(await selectAll(limit))
+  } catch (e) {
+    const msg = String((e && e.message) || e)
+    if (/does not exist|42P01|不存在/i.test(msg) && !/village_id/i.test(msg)) return []
+    if (/village_id|42703/i.test(msg)) {
+      await ensureTable()
+      return mapRows(await selectAll(limit))
+    }
+    throw e
+  }
 }
 
 function isAdminDoc(doc) {
@@ -139,6 +150,7 @@ async function handle(event = {}, context = {}) {
       uid,
       roles: doc ? doc.roles : [],
       name: doc ? doc.name : '',
+      villageId: doc ? doc.villageId : '',
     })
   }
 
@@ -153,6 +165,7 @@ async function handle(event = {}, context = {}) {
       isAdmin: isAdminDoc(callerDoc),
       firstRun: !hasAdmin,
       hasUid: !!uid,
+      villageId: callerDoc ? callerDoc.villageId : '',
     })
   }
 
@@ -183,12 +196,18 @@ async function handle(event = {}, context = {}) {
       return fail(404, '该手机号尚未在系统中注册：请先用该手机号登录一次工作台，然后重新运行设置命令')
     }
 
+    const village = toVillageId(event.villageId)
+    if (!village.ok) return fail(400, village.error)
+
     await ensureTable()
     await runSql(
-      `INSERT INTO public.${TABLE} (uid, roles, name) VALUES (${esc(user.Uid)}, ${esc(JSON.stringify(['admin']))}::jsonb, ${esc('超级管理员')}) ` +
-        `ON CONFLICT (uid) DO UPDATE SET roles = EXCLUDED.roles, name = EXCLUDED.name, updated_at = now()`
+      `INSERT INTO public.${TABLE} (uid, roles, name, village_id) VALUES (` +
+        `${esc(user.Uid)}, ${esc(JSON.stringify(['admin']))}::jsonb, ${esc('超级管理员')}, ` +
+        `${village.value ? esc(village.value) : 'NULL'}) ` +
+        `ON CONFLICT (uid) DO UPDATE SET roles = EXCLUDED.roles, name = EXCLUDED.name, ` +
+        `village_id = COALESCE(EXCLUDED.village_id, ${TABLE}.village_id), updated_at = now()`
     )
-    return ok({ uid: user.Uid, phone, granted: true })
+    return ok({ uid: user.Uid, phone, granted: true, villageId: village.value })
   }
 
   // ---------- 以下操作必须管理员 ----------
@@ -202,6 +221,7 @@ async function handle(event = {}, context = {}) {
       uid: d._id,
       roles: d.roles,
       name: d.name,
+      villageId: d.villageId,
       updatedAt: d.updatedAt,
     }))
     return ok({ total: users.length, users })
@@ -211,10 +231,11 @@ async function handle(event = {}, context = {}) {
     const targetUid = String(event.uid || '').trim()
     if (targetUid.length < 6 || targetUid.length > 64) return fail(400, '用户 UID 格式不正确')
 
-    const roles = Array.isArray(event.roles)
-      ? GRANTABLE_ROLES.filter((r) => event.roles.includes(r))
-      : []
+    const roles = toGrantableRoles(event.roles)
     if (!roles.length) return fail(400, '请至少选择一个角色')
+
+    const village = toVillageId(event.villageId)
+    if (!village.ok) return fail(400, village.error)
 
     // 允许给自己追加角色（如管理员体验各工作台），但必须保留自己的 admin：
     // 防止误操作把自己锁在管理后台之外（系统再无管理员可授权）
@@ -224,19 +245,29 @@ async function handle(event = {}, context = {}) {
 
     const name = String(event.name || '').trim().slice(0, 40)
     const existing = docs.find((d) => d._id === targetUid) || null
+
+    // 非管理员角色必须落到一个村；更新时未填则沿用原村属，避免误清空
+    const villageId = village.value || (existing ? existing.villageId : '')
+    if (!villageId && roles.some((role) => role !== 'admin')) {
+      return fail(400, '请选择所属村庄')
+    }
+
     await ensureTable()
     if (existing) {
       await runSql(
         `UPDATE public.${TABLE} SET roles = ${esc(JSON.stringify(roles))}::jsonb` +
           (name ? `, name = ${esc(name)}` : '') +
+          (village.value ? `, village_id = ${esc(village.value)}` : '') +
           `, updated_at = now() WHERE uid = ${esc(targetUid)}`
       )
     } else {
       await runSql(
-        `INSERT INTO public.${TABLE} (uid, roles, name) VALUES (${esc(targetUid)}, ${esc(JSON.stringify(roles))}::jsonb, ${esc(name)})`
+        `INSERT INTO public.${TABLE} (uid, roles, name, village_id) VALUES (` +
+          `${esc(targetUid)}, ${esc(JSON.stringify(roles))}::jsonb, ${esc(name)}, ` +
+          `${villageId ? esc(villageId) : 'NULL'})`
       )
     }
-    return ok({ uid: targetUid, roles, created: !existing })
+    return ok({ uid: targetUid, roles, name, villageId, created: !existing })
   }
 
   if (action === 'revoke') {
