@@ -9,6 +9,13 @@ import { auth, initError } from '../cloudbase'
 import { getGrantedRoles } from '../db'
 import { effectiveRoles } from '../roles'
 
+/** 本地生产闭环演示：仅在 dev + ?local=1 时启用，不进入生产构建行为。 */
+const LOCAL_MODE =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('local') === '1'
+const LOCAL_ROLES = ['farmer', 'keeper', 'consumer', 'auditor', 'admin']
+
 const state = reactive({
   ready: false,       // SDK 登录态是否已恢复（路由守卫等待此标记）
   loggedIn: false,
@@ -99,7 +106,13 @@ function applyLoginState(payload) {
   // 含 eventType 的未知事件：仅标记 ready，不改变登录状态
 }
 
-if (auth) {
+if (LOCAL_MODE) {
+  state.ready = true
+  state.loggedIn = true
+  state.user = { uid: 'dev-local', name: '本地演示用户', phoneNumber: '13800000000' }
+  state.roles = LOCAL_ROLES
+  state.rolesLoaded = true
+} else if (auth) {
   try {
     const loginState = auth.hasLoginState() // 同步读取，安全
     state.ready = true
@@ -161,6 +174,12 @@ async function login(phoneE164, code, verificationInfo) {
 }
 
 async function logout() {
+  if (LOCAL_MODE) {
+    state.loggedIn = false
+    state.user = null
+    state.roles = []
+    return
+  }
   if (!auth) return
   await auth.signOut()
   state.user = null

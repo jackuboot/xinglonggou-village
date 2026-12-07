@@ -12,6 +12,7 @@ import { CHAIN_STEPS } from '@/core/chain'
 import { BRAND, SITE_URL } from '@/core/config'
 
 const router = useRouter()
+const isDev = import.meta.env.DEV
 const { state, sendCode, login, friendlyError } = useAuth()
 
 const phone = ref('')
@@ -176,6 +177,9 @@ onUnmounted(() => clearInterval(timer))
         <p class="back-row">
           <a class="back-site" :href="SITE_URL"><span class="back-arrow" aria-hidden="true"><Icon name="arrowRight" :size="16" /></span>返回 {{ BRAND.name }}官网</a>
         </p>
+        <p v-if="isDev" class="local-demo">
+          <a href="/?local=1#/farmer/products">本地闭环演示（不接 CloudBase）</a>
+        </p>
       </div>
     </section>
   </main>
@@ -203,6 +207,8 @@ onUnmounted(() => clearInterval(timer))
 .request-status { font-size: var(--text-sm); color: var(--color-primary); }
 .request-status:not(:empty) { margin-top: var(--space-3); }
 .agreement { margin-top: var(--space-3); font-size: var(--text-xs); line-height: 1.7; color: var(--color-text-muted); }
+.local-demo { margin-top: var(--space-2); font-size: var(--text-xs); }
+.local-demo a { color: var(--brand); text-decoration: underline; text-underline-offset: 3px; }
 .back-row { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--color-border); }
 .back-site { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font-size: var(--text-sm); font-weight: 600; color: var(--color-primary); }
 .back-arrow { display: inline-flex; transform: rotate(180deg); }

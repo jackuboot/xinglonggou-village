@@ -13,7 +13,7 @@ const props = defineProps({
   section: { type: String, default: '' },
   title: { type: String, required: true },
   summary: { type: String, default: '' },
-  note: { type: String, default: '本区业务功能正在开发；账号信息与用户 UID 在「我的」里查看与复制。' },
+  note: { type: String, default: '本地闭环已接通；正式上线前仍需恢复云端环境并完成真实登录与审计。' },
   links: { type: Array, default: () => [] },
 })
 
@@ -60,7 +60,7 @@ const nextStep = computed(() => (chainIndex.value >= 0 && chainIndex.value < CHA
               <strong>{{ item.title }}</strong>
               <small>{{ item.desc }}</small>
             </span>
-            <span class="row-tag">即将上线</span>
+            <span class="row-tag">{{ item.tag || '进入' }}</span>
             <span class="row-arrow" aria-hidden="true"><Icon name="arrowRight" :size="20" /></span>
           </router-link>
         </li>

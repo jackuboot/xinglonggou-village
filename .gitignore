@@ -11,6 +11,7 @@ verify_*.png
 dev-check-result.txt
 dashboard/scripts/*.png
 dashboard/scripts/*.json
+dashboard/server/data.json
 web/screenshots/
 design-system/reports/
 

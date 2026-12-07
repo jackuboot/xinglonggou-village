@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "check:design": "node ../scripts/check-design.cjs",
-    "test:design": "node --test ../scripts/design-system.test.cjs"
+    "test:design": "node --test ../scripts/design-system.test.cjs",
+    "smoke:local-api": "node scripts/smoke-local-api.mjs"
   },
   "dependencies": {
     "@cloudbase/js-sdk": "^3.10.2",
