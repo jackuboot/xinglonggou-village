@@ -205,29 +205,18 @@ async function main() {
     assert((await cdp.hash()) === '#/login', `admin route should redirect to /login, got ${await cdp.hash()}`)
     results.push('未登录访问农户/管理后台路由均回登录页')
 
-    // 2. 登录表单初始态与手机号、验证码校验
-    await cdp.waitFor(`!!document.querySelector('#phone') && !!document.querySelector('#code')`, 'login form')
+    // 2. 登录表单初始态与账号密码校验
+    await cdp.waitFor(`!!document.querySelector('#username') && !!document.querySelector('#password')`, 'login form')
     assert(await cdp.evaluate(`document.querySelector('.login-btn').disabled === true`), 'submit should start disabled')
-    assert(await cdp.evaluate(`document.querySelector('.code-btn').disabled === true`), 'send-code should start disabled')
     assert((await cdp.text()).includes('本地闭环演示'), 'dev local demo link should be visible')
 
-    await cdp.fill('#phone', '123')
-    await cdp.blur('#phone')
-    await cdp.waitForText('请输入有效的 11 位手机号')
-    assert(await cdp.evaluate(`document.querySelector('.code-btn').disabled === true`), 'send-code should stay disabled for invalid phone')
+    await cdp.fill('#username', 'admin')
+    await cdp.fill('#password', '12345')
+    assert(await cdp.evaluate(`document.querySelector('.login-btn').disabled === true`), 'submit should stay disabled for short password')
 
-    await cdp.fill('#phone', '13800000000')
-    await cdp.waitFor(`document.querySelector('.code-btn').disabled === false`, 'send-code enabled')
-    assert(await cdp.evaluate(`document.querySelector('.login-btn').disabled === true`), 'submit should stay disabled without code')
-
-    await cdp.fill('#code', '12')
-    await cdp.blur('#code')
-    await cdp.waitForText('请输入短信中的 4 至 6 位数字验证码')
-    assert(await cdp.evaluate(`document.querySelector('.login-btn').disabled === true`), 'submit should stay disabled for invalid code')
-
-    await cdp.fill('#code', '123456')
-    await cdp.waitFor(`document.querySelector('.login-btn').disabled === false`, 'submit enabled with valid phone and code')
-    results.push('手机号/验证码校验与按钮可用态正确')
+    await cdp.fill('#password', '123456')
+    await cdp.waitFor(`document.querySelector('.login-btn').disabled === false`, 'submit enabled with username and password')
+    results.push('账号密码表单与按钮可用态正确')
 
     // 3. 登录页“本地闭环演示”入口直达工作台
     const clicked = await cdp.evaluate(`(() => {

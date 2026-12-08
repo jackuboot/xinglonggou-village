@@ -5,7 +5,7 @@
  * - 前端不再维护村庄白名单，新增村庄只需数据库迁移。
  */
 import { reactive } from 'vue'
-import { callFunction } from './cloudbase'
+import { rdb } from './cloudbase'
 import { getLocalState } from './localApi'
 
 const LOCAL_MODE =
@@ -31,11 +31,12 @@ export async function loadVillages(force = false) {
         const data = await getLocalState()
         items = Object.entries(data.villages || {}).map(([id, name]) => ({ id, name }))
       } else {
-        const res = await callFunction('roles-admin', { action: 'villages' })
-        const list = res && res.ok && res.data && Array.isArray(res.data.villages)
-          ? res.data.villages
-          : []
-        items = list.map((item) => ({ id: String(item.id), name: String(item.name || item.id) }))
+        const result = await rdb
+          .from('villages')
+          .select('id, name')
+          .order('sort_order', { ascending: true })
+        if (result.error) throw result.error
+        items = (result.data || []).map((item) => ({ id: String(item.id), name: String(item.name || item.id) }))
       }
       villageStore.items = items
     } catch (e) {

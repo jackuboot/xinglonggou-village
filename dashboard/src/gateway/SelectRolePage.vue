@@ -12,9 +12,9 @@ import { availableWorkspaces } from '@/core/roles'
 import { BRAND, SITE_URL } from '@/core/config'
 
 const router = useRouter()
-const { state, maskPhone, phoneOf, logout } = useAuth()
+const { state, maskPhone, phoneOf, usernameOf, logout } = useAuth()
 const workspaces = computed(() => availableWorkspaces(state.roles))
-const displayPhone = computed(() => maskPhone(phoneOf(state.user)) || '已登录')
+const displayPhone = computed(() => usernameOf(state.user) || maskPhone(phoneOf(state.user)) || '已登录')
 const loggingOut = ref(false)
 
 async function onLogout() {

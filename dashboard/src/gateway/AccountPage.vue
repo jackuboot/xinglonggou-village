@@ -14,12 +14,15 @@ import { BRAND, SITE_URL } from '@/core/config'
 
 const route = useRoute()
 const router = useRouter()
-const { state, maskPhone, phoneOf, uidOf, logout } = useAuth()
+const { state, maskPhone, phoneOf, uidOf, usernameOf, logout } = useAuth()
 const { toast } = useToast()
 
 /** 当前所在的工作台（/farmer/account → farmer），用于小标与身份图标；不改权限判断 */
 const role = computed(() => ROLES[route.path.split('/')[1]] || null)
-const displayPhone = maskPhone(phoneOf(state.user)) || '已登录'
+const displayPhone = computed(() => {
+  const name = usernameOf(state.user)
+  return name || maskPhone(phoneOf(state.user)) || '已登录'
+})
 const uid = computed(() => uidOf(state.user))
 const myRoles = computed(() => state.roles.map(id => ROLES[id]).filter(Boolean))
 const myVillage = computed(() => villageName(state.user && state.user.villageId) || '未指定')
