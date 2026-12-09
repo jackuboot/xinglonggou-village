@@ -138,7 +138,25 @@
 @media (max-width: 899px) {
   /* Rem-based clearance grows with text size and is shared with the global toast. */
   body:has(.workspace) { --workspace-nav-height: calc(5rem + env(safe-area-inset-bottom)); }
-  .workspace .topbar { position: sticky; top: 0; z-index: var(--z-header); padding: var(--space-3) var(--space-4); }
+  html:has(.workspace), body:has(.workspace) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  .workspace {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .workspace .main { flex: 1; min-height: 0; height: auto; }
+  .workspace .topbar { position: relative; top: auto; z-index: auto; flex: none; padding: var(--space-3) var(--space-4); }
+  .workspace .content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+  }
   .workspace .content { padding: var(--space-4) var(--space-4) calc(var(--workspace-nav-height) + var(--space-6)); }
   .workspace .tabbar {
     position: fixed;

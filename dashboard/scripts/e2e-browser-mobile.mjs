@@ -182,8 +182,29 @@ async function main() {
     }
 
     assert(failures.length === 0, failures.join('；'))
+
+    // 固定应用壳：内容区滚动时，顶栏与底栏不跟着动，文档本身不滚动
+    await cdp.navigate(`${APP}/?local=1&uid=dev-local#/admin/users`)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    const shell = await cdp.evaluate(`(() => {
+      const content = document.querySelector('.content');
+      const topbar = document.querySelector('.topbar');
+      const tabbar = document.querySelector('.tabbar');
+      if (content) content.scrollTop = 500;
+      return {
+        docScroll: window.scrollY,
+        top: Math.round(topbar.getBoundingClientRect().top),
+        bottom: Math.round(tabbar.getBoundingClientRect().bottom),
+        inner: window.innerHeight,
+      };
+    })()`)
+    assert(shell.docScroll === 0, `document should not scroll, got ${shell.docScroll}`)
+    assert(shell.top === 0, `topbar should stay at top, got ${shell.top}`)
+    assert(Math.abs(shell.bottom - shell.inner) <= 1, `tabbar should stay at bottom, got ${shell.bottom}/${shell.inner}`)
+
     console.log('browser mobile layout E2E passed:')
     ROUTES.forEach(([label], index) => console.log(`  ${index + 1}. ${label} 375×667 适配通过`))
+    console.log(`  ${ROUTES.length + 1}. 内容区滚动时顶栏/底栏固定，文档不滚动`)
   } finally {
     if (cdp) cdp.close()
     chrome.kill()
