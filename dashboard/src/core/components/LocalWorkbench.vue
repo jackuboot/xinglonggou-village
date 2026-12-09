@@ -24,6 +24,10 @@ const metaMap = {
   'auditor-logs': { kicker: '审计员 · 留痕', title: '审计日志', lead: '所有业务动作按时间倒序留痕。', type: '' },
 }
 const meta = computed(() => metaMap[props.mode] || metaMap['farmer-produce'])
+const isLocalMode =
+  import.meta.env.DEV &&
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('local') === '1'
 const isFarmer = computed(() => props.mode.startsWith('farmer-'))
 const goodsType = computed(() => meta.value.type || 'produce')
 const typeLabel = computed(() => (goodsType.value === 'service' ? '服务' : '农产'))
@@ -360,7 +364,7 @@ onMounted(load)
         </div>
       </section>
 
-      <p class="section-note wb-footer">
+      <p v-if="isLocalMode" class="section-note wb-footer">
         本地闭环数据仅存于 `dashboard/server/data.json`（已忽略提交）。
         <button class="btn btn-ghost" :disabled="busy" @click="reset">重置本地数据</button>
       </p>
