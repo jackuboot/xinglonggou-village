@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作台 · 手机外壳预览</title>
+  <style>
+    :root {
+      --ink: #1c2b23;
+      --muted: #6d7a71;
+      --line: #d9ddd3;
+      --paper: #f2efe6;
+      --surface: #fffdf8;
+      --deep: #173a2a;
+      --accent: #d8b46a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; max-width: 1180px; margin: 0 auto; padding: 28px 24px 48px; }
+    .side { position: sticky; top: 24px; align-self: start; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .logo { width: 38px; height: 38px; border-radius: 12px; background: var(--deep); color: #f6f1df; display: grid; place-items: center; font-weight: 700; }
+    .brand strong { display: block; font-size: 18px; }
+    .brand small { color: var(--muted); font-size: 11px; letter-spacing: .08em; }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 14px 0 18px; padding: 4px; background: #e8e4d8; border-radius: 999px; }
+    .tabs button { min-height: 34px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .tabs button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    .group { margin-top: 14px; }
+    .group h3 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .1em; color: var(--muted); }
+    .links { display: grid; gap: 2px; }
+    .links a { display: block; padding: 7px 10px; border-radius: 9px; color: var(--ink); text-decoration: none; font-size: 13px; }
+    .links a:hover { background: #e9e3d4; }
+    .links a.on { background: var(--deep); color: #f7f2e2; }
+    .who { margin-top: 18px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+    .who label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 6px; }
+    .who select { width: 100%; min-height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); padding: 0 8px; font-size: 13px; }
+    .who p { margin: 8px 0 0; font-size: 11px; line-height: 1.6; color: var(--muted); }
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    .actions button, .actions a { flex: 1; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--ink); font-size: 12px; text-decoration: none; cursor: pointer; }
+    .stage { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8px; }
+    .stage-head { width: 100%; max-width: 430px; display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+    .stage-head strong { font-size: 14px; }
+    .stage-head span { font-size: 11px; color: var(--muted); }
+    .device {
+      position: relative;
+      width: 407px;
+      padding: 26px 16px 34px;
+      border-radius: 44px;
+      background: #111713;
+      box-shadow: 0 28px 70px rgba(17, 23, 19, .28), inset 0 0 0 2px #2a332c;
+    }
+    .device::before, .device::after {
+      content: "";
+      position: absolute;
+      top: 110px;
+      width: 3px;
+      height: 58px;
+      border-radius: 2px;
+      background: #232b25;
+    }
+    .device::before { left: -3px; }
+    .device::after { right: -3px; }
+    .speaker { position: absolute; top: 13px; left: 50%; transform: translateX(-50%); width: 74px; height: 6px; border-radius: 99px; background: #2a332c; }
+    .camera { position: absolute; top: 10px; left: calc(50% - 58px); width: 8px; height: 8px; border-radius: 50%; background: #1f2a22; box-shadow: inset 0 0 0 1px #334037; }
+    .screen {
+      width: 375px;
+      height: 667px;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #fff;
+      position: relative;
+    }
+    .screen iframe { width: 375px; height: 667px; border: 0; display: block; background: #fff; }
+    .home { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); width: 38px; height: 38px; border-radius: 50%; border: 1px solid #3a463d; background: #171d18; }
+    .home::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; border: 1px solid #2c362e; }
+    .caption { margin-top: 14px; font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+    .hint { margin-top: 8px; max-width: 430px; font-size: 12px; line-height: 1.7; color: var(--muted); text-align: center; }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; padding: 16px 12px 32px; }
+      .side { position: static; }
+      .stage { padding-top: 0; }
+      .device { transform: scale(.88); transform-origin: top center; margin-bottom: -70px; }
+    }
+    @media (max-width: 460px) {
+      .device { transform: none; width: 100%; max-width: 407px; padding: 22px 10px 30px; }
+      .screen, .screen iframe { width: 100%; height: auto; aspect-ratio: 375 / 667; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside class="side">
+      <div class="brand">
+        <span class="logo">兴</span>
+        <div>
+          <strong>手机外壳预览</strong>
+          <small>WORKBENCH · iPHONE 6s</small>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="身份分组">
+        <button type="button" id="tab-roles" class="on">角色页面</button>
+        <button type="button" id="tab-all">全部页面</button>
+      </div>
+
+      <div id="nav"></div>
+
+      <div class="who" id="who">
+        <label for="uid">本地演示身份</label>
+        <select id="uid">
+          <option value="dev-local">dev-local · 全角色</option>
+          <option value="dev-farmer">dev-farmer · 仅农户</option>
+          <option value="dev-keeper">dev-keeper · 仅入库员</option>
+          <option value="dev-consumer">dev-consumer · 仅消费者</option>
+          <option value="dev-auditor">dev-auditor · 仅审计员</option>
+          <option value="dev-other">dev-other · 邻村</option>
+        </select>
+        <p>仅本地 dev 生效；生产环境使用当前登录账号。</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="reload">刷新屏幕</button>
+        <a id="standalone" href="#" target="_blank" rel="noopener">独立打开</a>
+      </div>
+    </aside>
+
+    <main class="stage">
+      <div class="stage-head">
+        <strong id="page-title">工作台</strong>
+        <span>iPhone 6s · 375 × 667</span>
+      </div>
+      <div class="device" aria-label="iPhone 6s 预览外壳">
+        <span class="speaker" aria-hidden="true"></span>
+        <span class="camera" aria-hidden="true"></span>
+        <div class="screen">
+          <iframe id="frame" title="工作台预览" src="about:blank"></iframe>
+        </div>
+        <span class="home" aria-hidden="true"></span>
+      </div>
+      <div class="caption">屏幕区域 1:1 375 × 667，与 E2E 画布一致</div>
+      <p class="hint">左侧点页面即可切换；右侧是真实 iframe，不是截图。生产环境需先在应用内登录。</p>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var isDev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      var base = new URL('./', location.href);
+      var frame = document.getElementById('frame');
+      var nav = document.getElementById('nav');
+      var uid = document.getElementById('uid');
+      var who = document.getElementById('who');
+      var pageTitle = document.getElementById('page-title');
+      var standalone = document.getElementById('standalone');
+      var current = '';
+      var showAll = false;
+
+      var GROUPS = [
+        {
+          name: '公共',
+          items: [
+            ['登录页', '/login'],
+            ['选择工作台', '/select']
+          ]
+        },
+        {
+          name: '农户',
+          items: [
+            ['首页', '/farmer'],
+            ['我的农产', '/farmer/products'],
+            ['我的服务', '/farmer/services'],
+            ['我的账号', '/farmer/account']
+          ]
+        },
+        {
+          name: '入库员',
+          items: [
+            ['入库台', '/keeper'],
+            ['农产品入库', '/keeper/intake'],
+            ['代理发布', '/keeper/listing'],
+            ['我的账号', '/keeper/account']
+          ]
+        },
+        {
+          name: '消费者',
+          items: [
+            ['逛村货', '/consumer'],
+            ['我的预约', '/consumer/orders'],
+            ['服务跟踪', '/consumer/track'],
+            ['我的账号', '/consumer/account']
+          ]
+        },
+        {
+          name: '审计员',
+          items: [
+            ['审计台', '/auditor'],
+            ['入库审计', '/auditor/intake-audit'],
+            ['审计日志', '/auditor/logs'],
+            ['我的账号', '/auditor/account']
+          ]
+        },
+        {
+          name: '管理后台',
+          items: [
+            ['管理总览', '/admin'],
+            ['用户授权', '/admin/users']
+          ]
+        }
+      ];
+
+      function queryFor(path) {
+        var params = new URLSearchParams();
+        if (isDev) {
+          params.set('local', '1');
+          params.set('uid', uid.value || 'dev-local');
+        }
+        var q = params.toString();
+        return (q ? '?' + q : '?') + '#' + path;
+      }
+
+      function frameUrl(path) {
+        return base.href + queryFor(path);
+      }
+
+      function render() {
+        nav.innerHTML = '';
+        GROUPS.forEach(function (group) {
+          if (!showAll && group.name === '公共') return;
+          var section = document.createElement('div');
+          section.className = 'group';
+          var heading = document.createElement('h3');
+          heading.textContent = group.name;
+          section.appendChild(heading);
+          var links = document.createElement('div');
+          links.className = 'links';
+          group.items.forEach(function (item) {
+            var a = document.createElement('a');
+            a.href = '#' + item[1];
+            a.textContent = item[0];
+            if (item[1] === current) a.className = 'on';
+            a.addEventListener('click', function (event) {
+              event.preventDefault();
+              go(item[1], item[0]);
+            });
+            links.appendChild(a);
+          });
+          section.appendChild(links);
+          nav.appendChild(section);
+        });
+      }
+
+      function go(path, label) {
+        current = path;
+        pageTitle.textContent = label || path;
+        var url = frameUrl(path);
+        frame.src = url;
+        standalone.href = url;
+        if (location.hash !== '#' + path) history.replaceState(null, '', '#' + path);
+        render();
+        var screens = document.querySelectorAll('.links a');
+        for (var i = 0; i < screens.length; i += 1) {
+          if (screens[i].getAttribute('href') === '#' + path) screens[i].scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      uid.addEventListener('change', function () {
+        go(current || '/select');
+      });
+      document.getElementById('reload').addEventListener('click', function () {
+        var url = frameUrl(current || '/select');
+        var parts = url.split('#');
+        frame.src = parts[0] + (parts[0].indexOf('?') >= 0 ? '&' : '?') + 'r=' + Date.now() + (parts[1] ? '#' + parts[1] : '');
+      });
+      document.getElementById('tab-roles').addEventListener('click', function () {
+        showAll = false;
+        document.getElementById('tab-roles').classList.add('on');
+        document.getElementById('tab-all').classList.remove('on');
+        render();
+      });
+      document.getElementById('tab-all').addEventListener('click', function () {
+        showAll = true;
+        document.getElementById('tab-all').classList.add('on');
+        document.getElementById('tab-roles').classList.remove('on');
+        render();
+      });
+
+      if (!isDev) {
+        who.style.display = 'none';
+      }
+      var initial = (location.hash || '#/select').slice(1);
+      var label = '工作台';
+      GROUPS.forEach(function (group) {
+        group.items.forEach(function (item) {
+          if (item[1] === initial) label = item[0];
+        });
+      });
+      go(initial || '/select', label);
+    })();
+  </script>
+</body>
+</html>

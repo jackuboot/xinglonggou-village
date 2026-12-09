@@ -7,6 +7,8 @@
 | `web/` | 官网（SEO 静态站，内容驱动：改 `content/site.json` 即上线） | 原生 HTML/CSS/JS + 自研微模板构建脚本 | [CloudBase](https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/) · [Qoder Sites](https://xinglonggou-it8h6ik8us5.qoder.website) |
 | `dashboard/` | 数字工作台（农户/入库员/消费者/审计员/管理后台五角色） | Vue 3 + vue-router(hash) + Vite + 腾讯云 CloudBase | [CloudBase `/app/`](https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/app/) |
 
+手机外壳预览（iPhone 6s · 375×667）：`https://hushed-lark-d0g1cfkyfceac8151-1253692163.tcloudbaseapp.com/app/preview.html`
+
 ## 业务闭环
 
 ```
@@ -23,6 +25,7 @@ cd web && node scripts\build.js && node scripts\serve.cjs   # http://localhost:8
 
 # 工作台：安装依赖后启动开发服务器
 cd dashboard && npm install && npm run dev                  # http://localhost:5173
+# 手机外壳预览（iPhone 6s 375×667）：http://localhost:5173/preview.html
 ```
 
 更多本地开发说明见 [GitHub Wiki · 快速开始](https://github.com/jackuboot/xinglonggou-village/wiki)。
