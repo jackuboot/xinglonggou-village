@@ -1,7 +1,7 @@
 <script setup>
 /**
- * 账号页：身份、用户 UID、切换身份与退出；不承载管理授权入口。
- * 版式与角色首页同一套区块语言；账号与复制逻辑不变。
+ * 账号页：顶部身份卡 + UID + 账号信息 + 单项操作。
+ * 移动优先，375×667 下不出现横向溢出；桌面保持 40rem 阅读宽度。
  */
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -17,23 +17,14 @@ const router = useRouter()
 const { state, maskPhone, phoneOf, uidOf, usernameOf, logout } = useAuth()
 const { toast } = useToast()
 
-/** 当前所在的工作台（/farmer/account → farmer），用于小标与身份图标；不改权限判断 */
 const role = computed(() => ROLES[route.path.split('/')[1]] || null)
-const displayPhone = computed(() => {
-  const name = usernameOf(state.user)
-  return name || maskPhone(phoneOf(state.user)) || '已登录'
-})
+const displayName = computed(() => usernameOf(state.user) || maskPhone(phoneOf(state.user)) || '已登录')
+const displayPhone = computed(() => maskPhone(phoneOf(state.user)))
 const uid = computed(() => uidOf(state.user))
 const myRoles = computed(() => state.roles.map(id => ROLES[id]).filter(Boolean))
 const myVillage = computed(() => villageName(state.user && state.user.villageId) || '未指定')
 const workspaces = computed(() => availableWorkspaces(state.roles))
 const loggingOut = ref(false)
-
-const INFO = [
-  { label: '登录方式', value: '手机号 · 短信验证码' },
-  { label: '账号说明', value: '首次验证登录后自动注册' },
-  { label: '所属平台', value: `${BRAND.name}${BRAND.product}` },
-]
 
 async function copyUid() {
   if (!uid.value) return
@@ -65,84 +56,196 @@ onMounted(loadVillages)
 
 <template>
   <div class="page account">
-    <p class="page-kicker">{{ role ? role.name : '工作台' }} · 我的</p>
-    <h1 class="page-title">我的账号</h1>
-    <p class="page-lead">这个账号用手机号登录；需要新身份时，把下面的用户 UID 提供给管理员。</p>
-
-    <section class="page-section" aria-labelledby="id-heading">
-      <h2 id="id-heading" class="section-label">已开通身份</h2>
-      <div class="id-row">
-        <span class="id-mark"><Icon :name="role ? role.icon : 'user'" :size="22" /></span>
-        <strong class="id-phone">{{ displayPhone }}</strong>
+    <section class="profile-card" aria-labelledby="profile-name">
+      <span class="profile-avatar"><Icon name="user" :size="26" /></span>
+      <div class="profile-main">
+        <p class="profile-kicker">{{ role ? role.name : '工作台' }} · 我的</p>
+        <h1 id="profile-name" class="profile-name">{{ displayName }}</h1>
+        <p class="profile-meta">
+          {{ myVillage }}
+          <span aria-hidden="true">·</span>
+          {{ myRoles.length }} 个身份
+        </p>
       </div>
-      <ul class="id-chips" aria-label="已开通身份">
+    </section>
+
+    <section class="sheet" aria-labelledby="roles-heading">
+      <div class="sheet-head">
+        <h2 id="roles-heading">已开通身份</h2>
+        <span v-if="workspaces.length > 1">{{ workspaces.length }} 个工作台</span>
+      </div>
+      <ul class="role-chips" aria-label="已开通身份">
         <li v-for="r in myRoles" :key="r.id" :data-role="r.id">
-          <Icon :name="r.icon" :size="16" />{{ r.name }}
+          <Icon :name="r.icon" :size="15" />{{ r.name }}
         </li>
       </ul>
-      <p class="section-note">所属村庄：{{ myVillage }}</p>
+      <button v-if="workspaces.length > 1" type="button" class="row-action primary-row" @click="goSelect">
+        <Icon name="swap" :size="18" />
+        <span>切换工作台</span>
+        <Icon name="arrowRight" :size="16" class="row-arrow" />
+      </button>
     </section>
 
-    <section class="page-section" aria-labelledby="uid-heading">
-      <h2 id="uid-heading" class="section-label">用户 UID</h2>
+    <section class="sheet" aria-labelledby="uid-heading">
+      <div class="sheet-head">
+        <h2 id="uid-heading">用户 UID</h2>
+      </div>
       <div class="uid-row">
         <code>{{ uid || '—' }}</code>
-        <button v-if="uid" type="button" class="copy-btn" @click="copyUid" title="复制 UID（授权时提供给管理员）">
-          <Icon name="doc" :size="16" />复制 UID
+        <button v-if="uid" type="button" class="copy-btn" @click="copyUid">
+          <Icon name="doc" :size="15" />复制
         </button>
       </div>
-      <p class="section-note">申请开通农户 / 入库员 / 审计员身份时，将这个 UID 提供给管理员即可。</p>
+      <p class="sheet-note">申请农户 / 入库员 / 审计员身份时，把这个 UID 提供给管理员。</p>
     </section>
 
-    <section class="page-section" aria-labelledby="info-heading">
-      <h2 id="info-heading" class="section-label">账号说明</h2>
-      <ul class="def-list">
-        <li v-for="row in INFO" :key="row.label"><span>{{ row.label }}</span><strong>{{ row.value }}</strong></li>
-      </ul>
+    <section class="sheet" aria-labelledby="info-heading">
+      <div class="sheet-head">
+        <h2 id="info-heading">账号信息</h2>
+      </div>
+      <dl class="info-list">
+        <div><dt>登录方式</dt><dd>账号密码</dd></div>
+        <div v-if="displayPhone"><dt>手机号</dt><dd>{{ displayPhone }}</dd></div>
+        <div><dt>所属村庄</dt><dd>{{ myVillage }}</dd></div>
+        <div><dt>所属平台</dt><dd>{{ BRAND.name }}{{ BRAND.product }}</dd></div>
+      </dl>
     </section>
 
-    <div class="foot-actions">
-      <button v-if="workspaces.length > 1" type="button" class="btn btn-ghost switch" @click="goSelect">
-        <Icon name="swap" :size="20" />切换身份（{{ workspaces.length }} 个工作台）
+    <section class="sheet" aria-labelledby="more-heading">
+      <div class="sheet-head">
+        <h2 id="more-heading">更多</h2>
+      </div>
+      <a class="row-action" :href="SITE_URL">
+        <Icon name="leaf" :size="18" />
+        <span>返回 {{ BRAND.name }}官网</span>
+        <Icon name="arrowRight" :size="16" class="row-arrow" />
+      </a>
+      <button type="button" class="row-action danger-row" :disabled="loggingOut" :aria-busy="loggingOut" @click="onLogout">
+        <Icon name="logout" :size="18" />
+        <span>{{ loggingOut ? '退出中…' : '退出登录' }}</span>
       </button>
-      <a class="back-site" :href="SITE_URL"><span class="back-arrow" aria-hidden="true"><Icon name="arrowRight" :size="16" /></span>返回 {{ BRAND.name }}官网</a>
-      <button type="button" class="btn btn-danger" :disabled="loggingOut" :aria-busy="loggingOut" @click="onLogout">
-        <Icon name="logout" :size="20" />{{ loggingOut ? '退出中…' : '退出登录' }}
-      </button>
-    </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.account { max-width: 40rem; }
+.account { width: min(40rem, 100%); margin: 0 auto; min-width: 0; }
 
-.id-row { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
-.id-mark { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex: none; border-radius: var(--radius-md); background: var(--role-accent-soft, var(--color-primary-soft)); color: var(--role-accent-ink, var(--color-primary)); }
-.id-phone { min-width: 0; font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
-.id-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
-.id-chips li { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill); font-size: var(--text-xs); font-weight: 600; color: var(--role-accent-ink, var(--color-primary)); background: var(--role-accent-soft, var(--color-primary-soft)); }
-.id-chips svg { flex: none; }
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-radius: 20px;
+  color: var(--color-on-dark);
+  background: var(--color-primary-deep);
+}
+.profile-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  flex: none;
+  border-radius: 50%;
+  color: var(--color-primary-deep);
+  background: var(--color-accent-soft);
+}
+.profile-main { min-width: 0; }
+.profile-kicker { font-size: var(--text-xs); color: var(--color-on-dark-muted); }
+.profile-name { margin-top: 2px; font-size: var(--text-xl); line-height: 1.25; overflow-wrap: anywhere; }
+.profile-meta { margin-top: 4px; font-size: var(--text-xs); color: var(--color-on-dark-muted); }
 
-.uid-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
-.uid-row code { max-width: 100%; padding: var(--space-2) var(--space-3); border-radius: var(--radius-xs); font-size: var(--text-xs); color: var(--color-text-muted); background: var(--color-surface-muted); overflow-wrap: anywhere; user-select: all; }
-.copy-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: var(--control-height); padding: var(--space-2) var(--space-4); border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); font-size: var(--text-sm); font-weight: 600; color: var(--color-primary); transition: background-color var(--duration-fast) var(--ease-standard), border-color var(--duration-fast) var(--ease-standard); }
-.copy-btn svg { flex: none; }
-.copy-btn:active { background: var(--color-primary-soft); }
+.sheet {
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.sheet-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.sheet-head h2 { font-size: var(--text-sm); font-weight: 600; }
+.sheet-head span { font-size: var(--text-xs); color: var(--color-text-muted); }
+.sheet-note { margin-top: var(--space-2); font-size: var(--text-xs); line-height: 1.7; color: var(--color-text-muted); }
 
-.def-list { margin-top: var(--space-3); border-top: 1px solid var(--color-border-strong); }
-.def-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2) var(--space-4); padding-block: var(--space-3); border-bottom: 1px solid var(--color-border); font-size: var(--text-sm); }
-.def-list span { color: var(--color-text-muted); }
-.def-list strong { font-weight: 500; }
+.role-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+.role-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--role-accent-ink, var(--color-primary));
+  background: var(--role-accent-soft, var(--color-primary-soft));
+}
 
-.foot-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--color-border); }
-.switch { width: 100%; }
-.back-site { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-height); font-size: var(--text-sm); font-weight: 600; color: var(--color-primary); }
-.back-arrow { display: inline-flex; transform: rotate(180deg); }
-.back-arrow svg { width: 16px; height: 16px; }
-.foot-actions .btn { min-width: 0; white-space: normal; }
+.row-action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 46px;
+  margin-top: var(--space-2);
+  padding: var(--space-2) 0 0;
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+  color: var(--color-text);
+  text-align: left;
+  background: transparent;
+}
+.row-action span { flex: 1; min-width: 0; }
+.row-arrow { flex: none; color: var(--color-text-muted); }
+.primary-row { color: var(--color-primary); font-weight: 600; }
+.danger-row { color: var(--color-danger); font-weight: 600; }
+.danger-row:disabled { opacity: .6; }
+
+.uid-row { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.uid-row code {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: 10px;
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  background: var(--color-surface-muted);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-primary);
+  background: var(--color-surface);
+}
+
+.info-list { margin-top: var(--space-2); }
+.info-list div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
+}
+.info-list div:first-child { border-top: 0; }
+.info-list dt { flex: none; color: var(--color-text-muted); }
+.info-list dd { min-width: 0; text-align: right; overflow-wrap: anywhere; }
 
 @media (hover: hover) {
+  .row-action:hover { color: var(--color-primary); }
+  .danger-row:hover { color: var(--color-danger); }
   .copy-btn:hover { border-color: var(--color-primary); background: var(--color-primary-soft); }
 }
-@media (prefers-reduced-motion: reduce) { .copy-btn { transition: none; } }
 </style>

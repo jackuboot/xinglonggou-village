@@ -43,7 +43,7 @@ function uidOf(u) {
 function usernameOf(u) {
   if (!u) return ''
   const meta = u.user_metadata || {}
-  return meta.username || meta.name || u.username || u.email || phoneOf(u) || uidOf(u)
+  return meta.username || u.name || meta.name || u.username || u.email || phoneOf(u) || uidOf(u)
 }
 
 async function loadRoles() {
