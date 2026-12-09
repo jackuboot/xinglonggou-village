@@ -19,5 +19,7 @@ jobs:
           cache-dependency-path: dashboard/package-lock.json
       - name: Install dashboard dependencies
         run: npm ci --prefix dashboard
+      - name: Function and repository tests
+        run: npm --prefix dashboard run test:server
       - name: Check design source and builds
         run: npm run check
