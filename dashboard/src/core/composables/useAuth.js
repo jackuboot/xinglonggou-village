@@ -117,6 +117,9 @@ function friendlyError(e) {
   if (/email|phone/i.test(raw) && /not confirmed|未验证/i.test(raw)) {
     return '账号尚未验证：请先在 CloudBase 控制台完成账号验证。'
   }
+  if (/phone|短信|sms/i.test(raw) && /(not enabled|未开启|未配置|provider|服务商|template|签名)/i.test(raw)) {
+    return '短信登录尚未配置完成：请先在 CloudBase 控制台「身份认证 → 登录方式 → 短信验证码登录」中填入腾讯云短信的 SdkAppId、签名与模板。'
+  }
   if (/network|fetch|Failed to fetch/i.test(raw)) {
     return '网络不可用，请检查网络后重试。'
   }
@@ -134,6 +137,27 @@ async function login(username, password) {
   await applySession(data && data.session)
   state.ready = true
   if (!state.loggedIn) throw new Error('登录未建立会话，请重试')
+}
+
+/** 发送手机验证码；返回 signInWithOtp 的 data（含 verifyOtp 回调） */
+async function sendPhoneCode(phoneE164) {
+  if (!auth) throw new Error(initError || 'CloudBase 未初始化')
+  const { data, error } = await auth.signInWithOtp({ phone: phoneE164 })
+  if (error) throw error
+  return data
+}
+
+/** 校验手机验证码并建立会话 */
+async function verifyPhoneCode(otpData, code) {
+  if (!otpData || typeof otpData.verifyOtp !== 'function') {
+    throw new Error('验证码会话已失效，请重新获取')
+  }
+  const { data, error } = await otpData.verifyOtp({ token: String(code || '').trim() })
+  if (error) throw error
+  await applySession(data && data.session)
+  state.ready = true
+  if (!state.loggedIn) await restore()
+  if (!state.loggedIn) throw new Error('验证码登录未建立会话，请重试')
 }
 
 async function logout() {
@@ -160,5 +184,5 @@ function maskPhone(p) {
 }
 
 export function useAuth() {
-  return { state, login, logout, friendlyError, maskPhone, phoneOf, uidOf, usernameOf, loadRoles, restore }
+  return { state, login, sendPhoneCode, verifyPhoneCode, logout, friendlyError, maskPhone, phoneOf, uidOf, usernameOf, loadRoles, restore }
 }

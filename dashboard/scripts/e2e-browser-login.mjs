@@ -216,7 +216,14 @@ async function main() {
 
     await cdp.fill('#password', '123456')
     await cdp.waitFor(`document.querySelector('.login-btn').disabled === false`, 'submit enabled with username and password')
-    results.push('账号密码表单与按钮可用态正确')
+
+    // 手机验证码表单可切换（不实际发短信）
+    await cdp.clickText('手机验证码')
+    await cdp.waitFor(`!!document.querySelector('#phone') && !!document.querySelector('#code')`, 'phone form')
+    assert(await cdp.evaluate(`document.querySelector('.code-btn').disabled === true`), 'send-code should start disabled')
+    await cdp.clickText('账号密码')
+    await cdp.waitFor(`!!document.querySelector('#username')`, 'password form again')
+    results.push('账号密码/手机验证码表单与按钮可用态正确')
 
     // 3. 登录页“本地闭环演示”入口直达工作台
     const clicked = await cdp.evaluate(`(() => {
