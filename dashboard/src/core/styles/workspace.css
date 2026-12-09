@@ -138,7 +138,7 @@
 @media (max-width: 899px) {
   /* Rem-based clearance grows with text size and is shared with the global toast. */
   body:has(.workspace) { --workspace-nav-height: calc(5rem + env(safe-area-inset-bottom)); }
-  .workspace .topbar { padding: var(--space-3) var(--space-4); }
+  .workspace .topbar { position: sticky; top: 0; z-index: var(--z-header); padding: var(--space-3) var(--space-4); }
   .workspace .content { padding: var(--space-4) var(--space-4) calc(var(--workspace-nav-height) + var(--space-6)); }
   .workspace .tabbar {
     position: fixed;

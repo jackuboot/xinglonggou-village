@@ -17,6 +17,7 @@
     "e2e:browser-auth": "node scripts/e2e-browser-auth.mjs",
     "e2e:browser-login": "node scripts/e2e-browser-login.mjs",
     "e2e:browser-consumer": "node scripts/e2e-browser-consumer.mjs",
+    "e2e:browser-mobile": "node scripts/e2e-browser-mobile.mjs",
     "e2e:browser-concurrency": "node scripts/e2e-browser-concurrency.mjs"
   },
   "dependencies": {
