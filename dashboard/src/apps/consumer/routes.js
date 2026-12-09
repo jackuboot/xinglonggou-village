@@ -9,6 +9,7 @@ export default {
   component: () => import('./ConsumerShell.vue'),
   children: [
     { path: '', component: () => import('./pages/ConsumerHome.vue'), meta: { title: '逛村货' } },
+    { path: 'product/:batchId', component: () => import('./pages/ConsumerProductPage.vue'), meta: { title: '村货详情' } },
     { path: 'orders', component: () => import('./pages/ConsumerOrdersPage.vue'), meta: { title: '我的预约' } },
     { path: 'track', component: () => import('./pages/ConsumerTrackPage.vue'), meta: { title: '服务跟踪' } },
     { path: 'account', component: () => import('@/gateway/AccountPage.vue'), meta: { title: '我的' } },

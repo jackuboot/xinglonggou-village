@@ -11,7 +11,7 @@ import { focusMainContent } from '@/core/focus'
 
 const route = useRoute()
 const router = useRouter()
-const { state, maskPhone, phoneOf, logout } = useAuth()
+const { state, maskPhone, phoneOf, usernameOf, logout } = useAuth()
 const META = ROLES.consumer
 const NAV = [
   { path: '/consumer', label: '逛村货', icon: 'cart', exact: true },
@@ -20,10 +20,11 @@ const NAV = [
   { path: '/consumer/account', label: '我的', icon: 'user' },
 ]
 const hasMultiple = computed(() => state.roles.length > 1)
-const displayPhone = computed(() => maskPhone(phoneOf(state.user)))
+const displayPhone = computed(() => usernameOf(state.user) || maskPhone(phoneOf(state.user)) || '已登录')
 const loggingOut = ref(false)
 
 function isActive(item) {
+  if (item.path === '/consumer' && route.path.startsWith('/consumer/product/')) return true
   return item.exact ? route.path === item.path : route.path.startsWith(item.path)
 }
 
@@ -101,9 +102,7 @@ async function onLogout() {
       </header>
       <main id="consumer-content" class="content" tabindex="-1">
         <router-view v-slot="{ Component }">
-          <transition name="fade" mode="out-in" @after-enter="focusMainContent">
-            <component :is="Component" />
-          </transition>
+          <component :is="Component" />
         </router-view>
       </main>
     </div>
