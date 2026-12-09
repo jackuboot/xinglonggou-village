@@ -25,6 +25,7 @@ $$;
 CREATE OR REPLACE FUNCTION public.workbench_action(p_action text, p_payload jsonb)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+#variable_conflict use_variable
 DECLARE
   uid text := auth.uid();
   village text;
