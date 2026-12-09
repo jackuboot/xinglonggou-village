@@ -49,36 +49,102 @@
     .stage-head span { font-size: 11px; color: var(--muted); }
     .device {
       position: relative;
-      width: 407px;
-      padding: 26px 16px 34px;
-      border-radius: 44px;
-      background: #111713;
-      box-shadow: 0 28px 70px rgba(17, 23, 19, .28), inset 0 0 0 2px #2a332c;
+      width: 411px;
+      padding: 62px 18px 76px;
+      border-radius: 56px;
+      background:
+        linear-gradient(145deg, #59605a 0%, #232925 16%, #141815 42%, #2c332d 66%, #101411 100%);
+      box-shadow:
+        0 34px 70px rgba(17, 23, 19, .34),
+        0 2px 0 rgba(255, 255, 255, .18) inset,
+        0 0 0 1px #0b0e0c,
+        0 0 0 3px #3c433d,
+        0 0 0 4px #171b18;
     }
     .device::before, .device::after {
       content: "";
       position: absolute;
-      top: 110px;
+      top: 150px;
       width: 3px;
       height: 58px;
       border-radius: 2px;
-      background: #232b25;
+      background: linear-gradient(180deg, #5a615b, #262c27);
+      box-shadow: 0 0 0 1px #0e120f;
     }
-    .device::before { left: -3px; }
-    .device::after { right: -3px; }
-    .speaker { position: absolute; top: 13px; left: 50%; transform: translateX(-50%); width: 74px; height: 6px; border-radius: 99px; background: #2a332c; }
-    .camera { position: absolute; top: 10px; left: calc(50% - 58px); width: 8px; height: 8px; border-radius: 50%; background: #1f2a22; box-shadow: inset 0 0 0 1px #334037; }
+    .device::before { left: -4px; }
+    .device::after { right: -4px; top: 205px; height: 92px; }
+    .btn-mute, .btn-vol-up, .btn-vol-down {
+      position: absolute;
+      left: -4px;
+      width: 3px;
+      border-radius: 2px;
+      background: linear-gradient(180deg, #5a615b, #262c27);
+      box-shadow: 0 0 0 1px #0e120f;
+    }
+    .btn-mute { top: 94px; height: 26px; }
+    .btn-vol-up { top: 136px; height: 46px; }
+    .btn-vol-down { top: 190px; height: 46px; }
+    .speaker {
+      position: absolute;
+      top: 33px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 66px;
+      height: 6px;
+      border-radius: 99px;
+      background: #090b09;
+      box-shadow: 0 1px 0 rgba(255,255,255,.14), inset 0 1px 2px #000;
+    }
+    .camera {
+      position: absolute;
+      top: 25px;
+      left: calc(50% - 46px);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #334a5a 0 32%, #0b1014 70%);
+      box-shadow: 0 0 0 1px #050706;
+    }
+    .sensor {
+      position: absolute;
+      top: 29px;
+      left: calc(50% + 38px);
+      width: 7px;
+      height: 3px;
+      border-radius: 99px;
+      background: #1a211c;
+      box-shadow: inset 0 0 0 1px #080b09;
+    }
     .screen {
       width: 375px;
       height: 667px;
       overflow: hidden;
-      border-radius: 4px;
+      border-radius: 3px;
       background: #fff;
       position: relative;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.65), 0 0 0 1px #050706;
     }
     .screen iframe { width: 375px; height: 667px; border: 0; display: block; background: #fff; }
-    .home { position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%); width: 38px; height: 38px; border-radius: 50%; border: 1px solid #3a463d; background: #171d18; }
-    .home::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; border: 1px solid #2c362e; }
+    .home {
+      position: absolute;
+      left: 50%;
+      bottom: 9px;
+      transform: translateX(-50%);
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      border: 2px solid #4c544e;
+      background: radial-gradient(circle at 36% 30%, #3f4741 0%, #1a1f1b 52%, #0d100e 100%);
+      box-shadow: inset 0 0 0 2px #0a0d0b, 0 1px 3px rgba(255,255,255,.12);
+    }
+    .home::after {
+      content: "";
+      position: absolute;
+      inset: 15px;
+      border-radius: 9px;
+      border: 1px solid #454e47;
+      box-shadow: 0 0 0 2px rgba(0,0,0,.35) inset;
+    }
     .caption { margin-top: 14px; font-size: 11px; color: var(--muted); letter-spacing: .06em; }
     .hint { margin-top: 8px; max-width: 430px; font-size: 12px; line-height: 1.7; color: var(--muted); text-align: center; }
     @media (max-width: 900px) {
@@ -90,6 +156,24 @@
     @media (max-width: 460px) {
       .device { transform: none; width: 100%; max-width: 407px; padding: 22px 10px 30px; }
       .screen, .screen iframe { width: 100%; height: auto; aspect-ratio: 375 / 667; }
+    }
+    @media (max-width: 600px) {
+      .wrap { display: block; padding: 0; }
+      .side, .stage-head, .caption, .hint { display: none; }
+      .stage { padding: 0; display: block; }
+      .device {
+        width: 100%;
+        padding: 0;
+        border-radius: 0;
+        background: #fff;
+        box-shadow: none;
+        transform: none;
+        margin: 0;
+      }
+      .device::before, .device::after,
+      .speaker, .camera, .sensor, .home,
+      .btn-mute, .btn-vol-up, .btn-vol-down { display: none; }
+      .screen, .screen iframe { width: 100%; height: 100dvh; border-radius: 0; box-shadow: none; }
     }
   </style>
 </head>
@@ -136,8 +220,12 @@
         <span>iPhone 6s · 375 × 667</span>
       </div>
       <div class="device" aria-label="iPhone 6s 预览外壳">
+        <span class="btn-mute" aria-hidden="true"></span>
+        <span class="btn-vol-up" aria-hidden="true"></span>
+        <span class="btn-vol-down" aria-hidden="true"></span>
         <span class="speaker" aria-hidden="true"></span>
         <span class="camera" aria-hidden="true"></span>
+        <span class="sensor" aria-hidden="true"></span>
         <div class="screen">
           <iframe id="frame" title="工作台预览" src="about:blank"></iframe>
         </div>
